@@ -3,15 +3,19 @@
   "private": true,
   "workspaces": [
     "packages/core",
-    "packages/cli"
+    "packages/cli",
+    "packages/server",
+    "packages/ui"
   ],
   "scripts": {
-    "build": "npm run build -w @smartmet-config-editor/core && npm run build -w @smartmet-config-editor/cli",
+    "build": "npm run build -w @smartmet-config-editor/core && npm run build -w @smartmet-config-editor/cli && npm run build -w @smartmet-config-editor/server && npm run build -w @smartmet-config-editor/ui",
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test:corpus": "npm run test:corpus -w @smartmet-config-editor/core"
+    "test:corpus": "npm run test:corpus -w @smartmet-config-editor/core",
+    "start": "node packages/server/dist/cli.js"
   },
   "bin": {
-    "smartmet-config-check": "packages/cli/dist/main.js"
+    "smartmet-config-check": "packages/cli/dist/main.js",
+    "smartmet-config-editor": "packages/server/dist/cli.js"
   }
 }

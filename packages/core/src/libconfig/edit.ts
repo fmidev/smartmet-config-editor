@@ -129,7 +129,8 @@ function indentUnit(text: string): string {
 
 /** How siblings write a setting: ":" or "=", and ";" or "," after the value. */
 function styleOf(text: string, group: Group): { sep: string; term: string } {
-  const last = group.members.at(-1);
+  // Groups are often written "name: {" while values use "="; prefer a sibling with a value.
+  const last = [...group.members].reverse().find((m) => m.value.kind === "scalar" || m.value.kind === "array") ?? group.members.at(-1);
   if (!last?.range || !last.value.range) return { sep: " = ", term: ";" };
   const between = text.slice(last.range.start + last.name.length, last.value.range.start).trim();
   const after = text.slice(last.value.range.end, last.range.end).trim();

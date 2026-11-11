@@ -1,0 +1,30 @@
+{
+  "name": "@smartmet-config-editor/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./dto": {
+      "source": "./src/dto.ts",
+      "default": "./dist/dto.js"
+    }
+  },
+  "bin": {
+    "smartmet-config-editor": "dist/cli.js"
+  },
+  "dependencies": {
+    "@fastify/static": "10.1.7",
+    "@smartmet-config-editor/core": "*",
+    "fastify": "5.12.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.21",
+    "typescript": "5.8.3",
+    "vitest": "4.1.12"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  }
+}
