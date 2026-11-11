@@ -106,7 +106,10 @@ function modules(ctx: Ctx): void {
 function gridProducerLists(ctx: Ctx): void {
   const { engine, loader } = findProducerFiles(ctx.cluster, ctx.mapper);
   if (engine.length === 0 || loader.length === 0) return;
-  const served: ProducerRef[] = engine.flatMap((f) => parseEngineProducers(f, readFileSync(f, "utf8")));
+  const all: ProducerRef[] = engine.flatMap((f) => parseEngineProducers(f, readFileSync(f, "utf8")));
+  for (const p of all.filter((x) => x.invalid))
+    emit(ctx, "grid-producer-line-ignored", "warning", `"${p.name}${p.geometry !== undefined ? `:${p.geometry}` : ""}" is not PRODUCER:GEOMETRY, so the grid engine ignores it`, p.loc, p.name);
+  const served = all.filter((p) => !p.invalid);
   const loaded: ProducerRef[] = loader.flatMap((f) => parseLoaderProducers(f, readFileSync(f, "utf8")));
   const loadedNames = new Set(loaded.map((p) => p.name));
   const servedNames = new Set(served.map((p) => p.name));

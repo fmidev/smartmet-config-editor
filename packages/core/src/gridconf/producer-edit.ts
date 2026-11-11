@@ -50,7 +50,7 @@ export interface ProducerStatus {
 }
 
 export function producerStatus(files: ProducerFiles, read = (f: string) => readFileSync(f, "utf8")): ProducerStatus[] {
-  const served = files.engine.flatMap((f) => parseEngineProducers(f, read(f)));
+  const served = files.engine.flatMap((f) => parseEngineProducers(f, read(f))).filter((p) => !p.invalid);
   const loaded = new Set(files.loader.flatMap((f) => parseLoaderProducers(f, read(f))).map((p) => p.name));
   const names = new Set([...served.map((p) => p.name), ...loaded]);
   return [...names].sort().map((name) => {

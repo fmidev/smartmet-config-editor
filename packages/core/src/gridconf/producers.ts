@@ -9,6 +9,8 @@ export interface ProducerRef {
   geometry?: string;
   /** Engine list: true for the first producer of a line, false for concatenation producers. */
   primary?: boolean;
+  /** Engine list: not PRODUCER:GEOMETRY, so the query server ignores it. */
+  invalid?: boolean;
 }
 
 function lines(text: string): Array<[string, number]> {
@@ -25,9 +27,13 @@ function lines(text: string): Array<[string, number]> {
 export function parseEngineProducers(file: string, text: string): ProducerRef[] {
   const result: ProducerRef[] = [];
   for (const [l, line] of lines(text)) {
-    l.split(";").forEach((field, i) => {
-      const [name, geometry] = field.trim().split(":");
-      if (name) result.push({ name: name.toUpperCase(), geometry, primary: i === 0, loc: { file, line } });
+    l.split("#")[0].split(";").forEach((field, i) => {
+      const f = field.trim();
+      if (!f) return;
+      const parts = f.split(":");
+      // grid-content's query server ignores anything but exactly PRODUCER:GEOMETRY
+      const invalid = parts.length !== 2 || !parts[0] || !parts[1];
+      result.push({ name: parts[0].toUpperCase(), geometry: parts[1], primary: i === 0, loc: { file, line }, invalid: invalid || undefined });
     });
   }
   return result;
