@@ -109,7 +109,14 @@ export async function liveCheck(cluster: Cluster, opts: LiveOptions = {}): Promi
         try {
           const rows = await adminTable(base, "gridproducers", opts);
           const nameCol = column(rows, /^(producer)?name$/i) ?? column(rows, /name/i);
-          const inContent = new Set(rows.map((r) => String(r[nameCol ?? ""] ?? "").toUpperCase()).filter(Boolean));
+          const genCol = column(rows, /numofgenerations/i);
+          // A producer the content server knows but without generations has no data.
+          const inContent = new Set(
+            rows
+              .filter((r) => !genCol || Number(r[genCol] ?? 0) > 0)
+              .map((r) => String(r[nameCol ?? ""] ?? "").toUpperCase())
+              .filter(Boolean),
+          );
           const seen = new Set<string>();
           for (const p of served) {
             if (seen.has(p.name)) continue;

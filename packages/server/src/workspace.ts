@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import {
   applyEdit,
@@ -82,6 +82,19 @@ interface Change {
 
 export class UserError extends Error {}
 
+/** Writes a file atomically (temporary file + rename), keeping the mode of an existing file. */
+function writeAtomic(file: string, text: string): void {
+  const tmp = `${file}.smce-tmp-${process.pid}`;
+  writeFileSync(tmp, text);
+  try {
+    if (existsSync(file)) chmodSync(tmp, statSync(file).mode & 0o7777);
+    renameSync(tmp, file);
+  } catch (e) {
+    if (existsSync(tmp)) unlinkSync(tmp);
+    throw e;
+  }
+}
+
 export function hash(text: string): string {
   return createHash("sha256").update(text).digest("hex").slice(0, 32);
 }
@@ -105,6 +118,15 @@ function valueText(v: Value): string {
     case "group":
       return `{ ${v.members.length} setting${v.members.length === 1 ? "" : "s"} }`;
   }
+}
+
+/** True if a parsed value is the literal that was written (secrets cannot be compared and pass). */
+function sameValue(v: Value, l: Literal): boolean {
+  if (l.type === "array") return v.kind === "array" && v.items.length === l.items.length && v.items.every((item, i) => sameValue(item, l.items[i]));
+  if (v.kind !== "scalar") return false;
+  if (v.value instanceof Secret) return l.type === "string";
+  const type = v.type === "int64" && l.type === "int" ? "int" : v.type;
+  return type === l.type && v.value === l.value;
 }
 
 export class Workspace {
@@ -423,13 +445,14 @@ export class Workspace {
         } else {
           const v = lookup(check.root, req.setting);
           if (req.op === "remove" ? v !== undefined : !v) throw new Error("the setting did not change as asked");
+          if (req.op === "set" && v && !sameValue(v, req.literal as Literal)) throw new Error("the setting did not get the value asked for");
         }
       } catch (e) {
         return { ok: false, message: `${name}: the edit was not applied: ${(e as Error).message}`, changed: [] };
       }
       changes.push({ file: edit.file, before, after });
     }
-    for (const ch of changes) writeFileSync(ch.file, ch.after);
+    for (const ch of changes) writeAtomic(ch.file, ch.after);
     this.undoStack.push(changes);
     this.redoStack = [];
     this.track(changes);
@@ -464,7 +487,7 @@ export class Workspace {
     }
     for (const ch of changes) {
       if (!redo && ch.created) unlinkSync(ch.file);
-      else writeFileSync(ch.file, redo ? ch.after : ch.before);
+      else writeAtomic(ch.file, redo ? ch.after : ch.before);
     }
     from.pop();
     to.push(changes);
@@ -507,7 +530,7 @@ export class Workspace {
         changes.push({ file, before, after: applyEdits(before, edits.filter((e) => e.file === file)) });
       }
     }
-    for (const ch of changes) writeFileSync(ch.file, ch.after);
+    for (const ch of changes) writeAtomic(ch.file, ch.after);
     this.undoStack.push(changes);
     this.redoStack = [];
     this.track(changes);
@@ -592,7 +615,7 @@ export class Workspace {
     const kept = after.split("\n").filter((l) => !added.has(l));
     if (kept.join("\n") !== before.split("\n").join("\n"))
       return { ok: false, message: "the merge would have changed existing lines; nothing was written", changed: [] };
-    writeFileSync(file, after);
+    writeAtomic(file, after);
     const changes: Change[] = [{ file, before, after }];
     this.undoStack.push(changes);
     this.redoStack = [];

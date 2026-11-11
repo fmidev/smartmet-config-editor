@@ -221,3 +221,18 @@ describe("mandatory settings in optional groups", () => {
     expect(run2("g: { b = 2; };")).toEqual(["missing-setting g.a"]);
   });
 });
+
+describe("paths relative to the configuration", () => {
+  it("reports files missing from the checkout", async () => {
+    const { existsSync } = await import("node:fs");
+    const schema: Schema = {
+      schema: "smartmet-config-schema/1",
+      module: "m",
+      format: "libconfig",
+      root: { type: "group", settings: { a: { type: "string", format: "path", pathBase: "file-dir" }, b: { type: "string", format: "path", pathBase: "host" } } },
+    };
+    const root = tree({ "m.conf": 'a = "sub/x.conf";\nb = "/nowhere";\n', "sub/y.conf": "" });
+    const issues = validate(parseLibconfig(join(root, "m.conf")), schema, {}, undefined, existsSync);
+    expect(issues.map((i) => `${i.rule} ${i.path}`)).toEqual(["missing-path a"]);
+  });
+});

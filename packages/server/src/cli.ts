@@ -71,6 +71,11 @@ async function main(): Promise<void> {
     process.stdout.write(`Open http://127.0.0.1:${actual}/#token=${token}\n`);
   } else {
     process.stdout.write(`Listening on ${address}; users are identified by ${userHeader}\n`);
+    if (!/^(127\.|localhost$|::1$|\[::1\]$)/.test(values.host ?? ""))
+      process.stderr.write(
+        `Warning: listening on ${values.host} trusts ${userHeader} from anyone who can reach the port. ` +
+          "Listen on 127.0.0.1 behind the authenticating proxy, or firewall the port to the proxy only.\n",
+      );
   }
 }
 

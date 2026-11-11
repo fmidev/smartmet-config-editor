@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   checkClusters,
   DEFAULT_SCHEMA_DIR,
   expandVariables,
+  gridToDocument,
+  parseGridConfig,
   ParseError,
   parseLibconfig,
   validate,
@@ -41,7 +43,8 @@ Options:
                       "engines.querydata", ...) against its schema, for the module's own tests
   --format text|json  output format (default text)
   --fail-on <level>   exit with 1 on findings of this level or worse: error (default), warning, notice
-  --min-level <level> do not print findings below this level (default notice)
+  --min-level <level> do not print findings below this level (default warning; the
+                      number of notices is still reported)
   -h, --help          show this help
 `;
 
@@ -59,7 +62,7 @@ async function main(): Promise<number> {
       "live-url": { type: "string" },
       format: { type: "string", default: "text" },
       "fail-on": { type: "string", default: "error" },
-      "min-level": { type: "string", default: "notice" },
+      "min-level": { type: "string", default: "warning" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -88,6 +91,9 @@ async function main(): Promise<number> {
   const findings = prepare(markAccepted(all, roots), roots);
   const shown = findings.filter((f) => RANK[f.level] <= RANK[minLevel]);
   process.stdout.write(`${values.format === "json" ? formatJson(shown) : formatText(shown)}\n`);
+  const hidden = findings.length - shown.length;
+  if (hidden > 0 && values.format !== "json")
+    process.stdout.write(`${hidden} finding(s) below ${minLevel} not shown (--min-level notice shows them)\n`);
   return findings.some((f) => !f.accepted && RANK[f.level] <= RANK[failOn]) ? 1 : 0;
 }
 
@@ -103,15 +109,17 @@ function checkFiles(module: string, files: string[], schemaPaths: string[], form
   for (const file of files.map((f) => resolve(f))) {
     let doc;
     try {
-      doc = parseLibconfig(file);
+      doc = entry.schema.format === "gridconf" ? gridToDocument(parseGridConfig(file, { env: process.env as Record<string, string> })) : parseLibconfig(file);
     } catch (e) {
       if (!(e instanceof ParseError)) throw e;
       findings.push({ rule: "parse-error", level: "error", message: e.message, loc: e.loc, cluster: "", key: "" });
       continue;
     }
-    for (const u of expandVariables(doc.root, process.env as Record<string, string>))
-      findings.push({ rule: "unknown-variable", level: "warning", message: `$(${u.name}) is not defined`, loc: u.loc, cluster: "", key: "" });
-    for (const i of validate(doc, entry.schema, entry.defs))
+    if (entry.schema.format !== "gridconf") {
+      for (const u of expandVariables(doc.root, process.env as Record<string, string>))
+        findings.push({ rule: "unknown-variable", level: "warning", message: `$(${u.name}) is not defined`, loc: u.loc, cluster: "", key: "" });
+    }
+    for (const i of validate(doc, entry.schema, entry.defs, undefined, (p) => existsSync(p)))
       findings.push({ ...i, loc: i.loc.line > 0 ? i.loc : { file: i.loc.file, line: 1 }, cluster: "", key: `${i.rule}|${i.path}` });
   }
   const reported = prepare(findings, { "": process.cwd() }).filter((f) => RANK[f.level] <= RANK[minLevel]);

@@ -74,9 +74,14 @@ function suggest(name: string, known: string[]): string[] {
 /** Names another module defines, or undefined when that module is not configured. */
 export type NameResolver = (ref: RefersTo) => Set<string> | undefined;
 
+/** Checks paths in the checkout (pathBase file-dir and include-dir); absent = paths are not checked. */
+export type PathChecker = (path: string) => boolean;
+
 class Validator {
   readonly issues: SchemaIssue[] = [];
   resolver?: NameResolver;
+  pathExists?: PathChecker;
+  includeDir = "";
   /** Inside elements that repeat (list items, producers, modules): defaults are not reported there. */
   private repeated = 0;
 
@@ -273,6 +278,21 @@ class Validator {
       case "threads":
         if (!/^\d+%?$/.test(v)) this.emit("setting-value", "error", `${path} = ${show(v)} is not a thread count or a percentage`, loc, path);
         return;
+      case "path": {
+        if (!this.pathExists || !v || /\$\(|%\(/.test(v)) return;
+        const base = node.pathBase === "file-dir" ? loc.file.replace(/\/[^/]*$/, "") : node.pathBase === "include-dir" ? this.includeDir : undefined;
+        if (!base || v.startsWith("/")) return;
+        const full = `${base}/${v}`;
+        if (!this.pathExists(full))
+          this.emit(
+            "missing-path",
+            "warning",
+            `${path} = ${show(v)} does not exist relative to ${node.pathBase === "file-dir" ? "the file with the setting" : "the main file's directory"}`,
+            loc,
+            path,
+          );
+        return;
+      }
       case "size":
         if (!/^\d+(\.\d+)?\s*[kKmMgGtT]?[bB]?$/.test(v)) this.emit("setting-value", "error", `${path} = ${show(v)} is not a size`, loc, path);
         return;
@@ -399,10 +419,18 @@ class Validator {
 }
 
 /** Validates a parsed (and variable-expanded) libconfig document against a schema. */
-export function validate(doc: Document, schema: Schema, defs: Record<string, Node>, resolver?: NameResolver): SchemaIssue[] {
+export function validate(
+  doc: Document,
+  schema: Schema,
+  defs: Record<string, Node>,
+  resolver?: NameResolver,
+  pathExists?: PathChecker,
+): SchemaIssue[] {
   const label = schema.module === "server" ? "the server" : schema.module;
   const v = new Validator(schema, defs, label, schema.format === "gridconf" ? "gridconf" : "libconfig");
   v.resolver = resolver;
+  v.pathExists = pathExists;
+  v.includeDir = doc.file.replace(/\/[^/]*$/, "");
   v.group(doc.root, schema.root, "");
   return v.issues;
 }

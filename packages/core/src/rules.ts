@@ -312,7 +312,7 @@ function schemas(ctx: Ctx, registry: SchemaRegistry): void {
       missing.add(pf.module);
       continue;
     }
-    for (const issue of validate(doc, entry.schema, entry.defs, resolver)) {
+    for (const issue of validate(doc, entry.schema, entry.defs, resolver, (p) => existsSync(p))) {
       const loc = issue.loc.line > 0 ? issue.loc : { file: issue.loc.file, line: 1 };
       const k = `${issue.rule}|${loc.file}|${loc.line}|${issue.path}`;
       if (seen.has(k)) continue;
