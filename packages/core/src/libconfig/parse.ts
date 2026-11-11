@@ -39,6 +39,8 @@ interface Token {
   text: string;
   value?: number | boolean | string;
   loc: Loc;
+  start: number;
+  end: number;
 }
 
 const MAX_INCLUDE_DEPTH = 10;
@@ -104,7 +106,7 @@ function lex(file: string, includeDir: string, read: FileReader, state: LexState
     if (e instanceof StopLexing) return false;
     if (!(e instanceof ParseError)) throw e;
     if (depth === 0 && e.message === "cannot open file") throw e;
-    state.tokens.push({ kind: "error", text: e.message, loc: e.loc });
+    state.tokens.push({ kind: "error", text: e.message, loc: e.loc, start: 0, end: 0 });
     return false;
   }
 }
@@ -181,12 +183,12 @@ function lexFile(file: string, includeDir: string, read: FileReader, state: LexS
       }
       if (end >= text.length) throw new ParseError("syntax error", start);
       const value = unescape(text.slice(pos + 1, end), start);
-      state.tokens.push({ kind: "string", text: text.slice(pos, end + 1), value, loc: start });
+      state.tokens.push({ kind: "string", text: text.slice(pos, end + 1), value, loc: start, start: pos, end: end + 1 });
       pos = end + 1;
       continue;
     }
     if ("{}[]()=:;,".includes(c)) {
-      state.tokens.push({ kind: "punct", text: c, loc: loc() });
+      state.tokens.push({ kind: "punct", text: c, loc: loc(), start: pos, end: pos + 1 });
       pos++;
       continue;
     }
@@ -212,14 +214,14 @@ function lexFile(file: string, includeDir: string, read: FileReader, state: LexS
       else value = Number(t.replace(/L+$/, ""));
       let k = kind;
       if (k === "int" && (value > 2147483647 || value < -2147483648)) k = "int64";
-      state.tokens.push({ kind: k, text: t, value, loc: loc() });
+      state.tokens.push({ kind: k, text: t, value, loc: loc(), start: pos, end: pos + t.length });
       pos += t.length;
       continue;
     }
     if (name) {
       if (/^true$/i.test(name) || /^false$/i.test(name))
-        state.tokens.push({ kind: "bool", text: name, value: /^true$/i.test(name), loc: loc() });
-      else state.tokens.push({ kind: "name", text: name, loc: loc() });
+        state.tokens.push({ kind: "bool", text: name, value: /^true$/i.test(name), loc: loc(), start: pos, end: pos + name.length });
+      else state.tokens.push({ kind: "name", text: name, loc: loc(), start: pos, end: pos + name.length });
       pos += name.length;
       continue;
     }
@@ -284,8 +286,9 @@ class Parser {
       const value = this.parseValue(secret);
       if (group.members.some((m) => m.name === nameToken.text))
         throw new ParseError("duplicate setting name", nameToken.loc);
-      group.members.push({ name: nameToken.text, value, loc: nameToken.loc } satisfies Setting);
-      if (this.isPunct(";") || this.isPunct(",")) this.next();
+      const setting: Setting = { name: nameToken.text, value, loc: nameToken.loc, range: { start: nameToken.start, end: value.range!.end } };
+      group.members.push(setting);
+      if (this.isPunct(";") || this.isPunct(",")) setting.range!.end = this.next().end;
     }
   }
 
@@ -296,7 +299,7 @@ class Parser {
         this.next();
         const group: Group = { kind: "group", members: [], loc: t.loc };
         this.parseSettings(group, secret);
-        this.expect("}");
+        group.range = { start: t.start, end: this.expect("}").end };
         return group;
       }
       if (t.text === "(") {
@@ -308,7 +311,7 @@ class Parser {
           list.items.push(item);
           if (!this.skipCommas()) break;
         }
-        this.expect(")");
+        list.range = { start: t.start, end: this.expect(")").end };
         return list;
       }
       if (t.text === "[") {
@@ -323,7 +326,7 @@ class Parser {
           array.items.push(item);
           if (!this.skipCommas()) break;
         }
-        this.expect("]");
+        array.range = { start: t.start, end: this.expect("]").end };
         return array;
       }
     }
@@ -335,15 +338,20 @@ class Parser {
     switch (t.kind) {
       case "string": {
         let value = t.value as string;
-        while (this.peek().kind === "string") value += this.next().value as string;
+        let end = t.end;
+        while (this.peek().kind === "string") {
+          const piece = this.next();
+          value += piece.value as string;
+          end = piece.end;
+        }
         const redacted = secret || hasEmbeddedSecret(value) ? new Secret(value) : value;
-        return { kind: "scalar", type: "string", value: redacted, loc: t.loc };
+        return { kind: "scalar", type: "string", value: redacted, loc: t.loc, range: { start: t.start, end } };
       }
       case "int":
       case "int64":
       case "float":
       case "bool":
-        return { kind: "scalar", type: t.kind as ScalarType, value: t.value as number | boolean, loc: t.loc };
+        return { kind: "scalar", type: t.kind as ScalarType, value: t.value as number | boolean, loc: t.loc, range: { start: t.start, end: t.end } };
       default:
         throw new ParseError("syntax error", t.loc);
     }
@@ -364,7 +372,7 @@ export function parseLibconfig(file: string, options: { includeDir?: string; rea
   const state: LexState = { tokens: [], comments: [], files: [], includes: [] };
   lex(file, includeDir, read, state, 0);
   const lastLoc = state.tokens.at(-1)?.loc ?? { file, line: 1 };
-  state.tokens.push({ kind: "eof", text: "", loc: lastLoc });
+  state.tokens.push({ kind: "eof", text: "", loc: lastLoc, start: 0, end: 0 });
   const root = new Parser(state.tokens).parseRoot({ file, line: 0 });
   return { file, root, files: state.files, comments: state.comments, includes: state.includes };
 }

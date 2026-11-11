@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { checkClusters, formatJson, formatText, isSecretName, listFiles, loadSchemas, prepare, type ClusterSpec } from "../../src/index.js";
 import { ParseError, parseLibconfig } from "../../src/libconfig/parse.js";
-import type { Value } from "../../src/libconfig/tree.js";
+import { applyEdit, planRemove, planSet, type Literal } from "../../src/libconfig/edit.js";
+import { walkScalars, type Document, type Value } from "../../src/libconfig/tree.js";
 import { Secret } from "../../src/secrets.js";
 
 /*
@@ -104,6 +105,63 @@ describe.skipIf(!corpus)("corpus", () => {
     }
     expect(compared).toBeGreaterThan(0);
     expect(mismatches).toEqual([]);
+  });
+
+  it("edits change exactly the setting edited (in memory, nothing is written)", () => {
+    const failures: string[] = [];
+    let edits = 0;
+    const snapshot = (doc: Document) => {
+      const m = new Map<string, string>();
+      walkScalars(doc.root, (s, path) => m.set(path, `${s.type}:${s.value instanceof Secret ? `<${s.value.fingerprint}>` : String(s.value)}`));
+      return m;
+    };
+    for (const cluster of clusters) {
+      for (const file of listFiles(join(corpus, cluster))) {
+        if (!/\.conf$/.test(file)) continue;
+        let doc: Document;
+        try {
+          doc = parseLibconfig(file);
+        } catch {
+          continue;
+        }
+        const before = snapshot(doc);
+        // A spread of settings: every 7th scalar that is a setting value, at most 15 per file.
+        const targets: Array<[string, string]> = [];
+        let i = 0;
+        walkScalars(doc.root, (s, path) => {
+          if (/\.\[\d+\]$/.test(path) || s.value instanceof Secret || i++ % 7 !== 0 || targets.length >= 15) return;
+          targets.push([path, s.type]);
+        });
+        for (const [path, type] of targets) {
+          const literal: Literal =
+            type === "string" ? { type: "string", value: "edited value" } :
+            type === "bool" ? { type: "bool", value: !(before.get(path) === "bool:true") } :
+            type === "float" ? { type: "float", value: 12.5 } :
+            { type: type as "int" | "int64", value: 4242 };
+          for (const op of ["set", "remove"] as const) {
+            edits++;
+            const texts = new Map<string, string>();
+            const read = (f: string) => texts.get(f) ?? readFileSync(f, "utf8");
+            const edit = op === "set" ? planSet(doc, path, literal, read) : planRemove(doc, path, read);
+            texts.set(edit.file, applyEdit(read(edit.file), edit));
+            let after: Map<string, string>;
+            try {
+              after = snapshot(parseLibconfig(file, { read }));
+            } catch {
+              failures.push(`${relative(corpus, file)}: ${op} ${path} broke the file`);
+              continue;
+            }
+            const expected = new Map(before);
+            if (op === "set") expected.set(path, `${type}:${type === "string" ? "edited value" : String(literal.type === "array" ? "" : literal.value)}`);
+            else for (const k of before.keys()) if (k === path || k.startsWith(`${path}.`)) expected.delete(k);
+            const diff = [...new Set([...expected.keys(), ...after.keys()])].filter((k) => expected.get(k) !== after.get(k));
+            if (diff.length) failures.push(`${relative(corpus, file)}: ${op} ${path} also changed ${diff.slice(0, 3).join(", ")}`);
+          }
+        }
+      }
+    }
+    expect(edits).toBeGreaterThan(100);
+    expect(failures).toEqual([]);
   });
 
   const config = expectFile ? (JSON.parse(readFileSync(expectFile, "utf8")) as { settings?: { clusters?: Record<string, Partial<ClusterSpec>> }; expected: Expected[] }) : { expected: [] };

@@ -4,11 +4,18 @@ import type { Secret } from "../secrets.js";
 /** Scalar types as libconfig distinguishes them. */
 export type ScalarType = "int" | "int64" | "float" | "bool" | "string";
 
+/** Byte offsets in loc.file: [start, end). */
+export interface Range {
+  start: number;
+  end: number;
+}
+
 export interface Scalar {
   kind: "scalar";
   type: ScalarType;
   value: number | boolean | string | Secret;
   loc: Loc;
+  range?: Range;
   /**
    * The line libconfig itself reports (config_setting_source_line). For string elements of lists
    * and arrays it is the line of the token after the string, which the parser needs to see.
@@ -20,6 +27,8 @@ export interface Group {
   kind: "group";
   members: Setting[];
   loc: Loc;
+  /** From "{" to "}"; absent for the root group. */
+  range?: Range;
 }
 
 /** A list `( ... )`: values of any kind. */
@@ -27,6 +36,7 @@ export interface List {
   kind: "list";
   items: Value[];
   loc: Loc;
+  range?: Range;
 }
 
 /** An array `[ ... ]`: scalars of one type. */
@@ -34,6 +44,7 @@ export interface ArrayValue {
   kind: "array";
   items: Scalar[];
   loc: Loc;
+  range?: Range;
 }
 
 export type Value = Scalar | Group | List | ArrayValue;
@@ -43,6 +54,8 @@ export interface Setting {
   name: string;
   value: Value;
   loc: Loc;
+  /** From the name to the value's end, including a ";" or "," terminator. */
+  range?: Range;
 }
 
 /** A comment and where it is: `trailing` comments follow code on the same line. */
