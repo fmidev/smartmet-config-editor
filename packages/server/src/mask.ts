@@ -9,13 +9,19 @@ import { isSecretName, parseLibconfig, Secret, walkScalars } from "@smartmet-con
 
 const LINE = /^(\s*[@A-Za-z_][\w.-]*\s*[=:]\s*)(.*?)(\s*(;|,)?\s*((#|\/\/).*)?)$/;
 const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\s:@/"]+:[^\s@/"]+@/gi;
-const KEY_VALUE = /\b(password|passwd|pwd|user|username)\s*=\s*[^\s;"']+/gi;
+// key=value inside strings and shell lines: PGPASSWORD=x, password=x, user=x
+const KEY_VALUE = /([A-Za-z_]*(?:password|passwd|pwd|secret|token|apikey|api_key)|\buser(?:name)?)(\s*=\s*)("[^"]*"|'[^']*'|[^\s;"']+)/gi;
+// "name": "value" (JSON) with a secret-looking name
+const JSON_PAIR = /("([^"\\]|\\.)*")(\s*:\s*)"([^"\\]|\\.)*"/g;
 
 export function maskLines(text: string): string {
   return text
     .split("\n")
     .map((line) => {
-      let out = line.replace(URL_CREDENTIALS, "$1<secret>@").replace(KEY_VALUE, "$1=<secret>");
+      let out = line
+        .replace(URL_CREDENTIALS, "$1<secret>@")
+        .replace(KEY_VALUE, (_all: string, name: string, sep: string, value: string) => `${name}${sep}${value.startsWith('"') ? '"<secret>"' : "<secret>"}`)
+        .replace(JSON_PAIR, (all: string, key: string, _k: string, sep: string) => (isSecretName(key.slice(1, -1)) ? `${key}${sep}"<secret>"` : all));
       const m = LINE.exec(out);
       if (m) {
         const name = m[1].trim().replace(/\s*[=:]$/, "").split(".").at(-1);
