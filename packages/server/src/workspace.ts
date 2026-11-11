@@ -1,12 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import {
   applyEdit,
   check,
   gridToDocument,
   hostLookup,
+  ACCEPTED_FILE,
+  addAccepted,
+  markAccepted,
   liveCheck,
   loadCluster,
   loadSchemas,
@@ -30,6 +33,7 @@ import {
   type Value,
 } from "@smartmet-config-editor/core";
 import type {
+  AcceptRequest,
   ClusterDto,
   DriftDto,
   EditRequest,
@@ -54,6 +58,8 @@ interface Change {
   file: string;
   before: string;
   after: string;
+  /** The edit created the file: undo removes it. */
+  created?: boolean;
 }
 
 export class UserError extends Error {}
@@ -117,7 +123,8 @@ export class Workspace {
       this.clusters.set(spec.name, cluster);
       findings.push(...check(cluster, this.mapper, this.schemas));
     }
-    this.reported = prepare(findings, Object.fromEntries(this.specs.map((s) => [s.name, s.root])));
+    const roots = Object.fromEntries(this.specs.map((s) => [s.name, s.root]));
+    this.reported = prepare(markAccepted(findings, roots), roots);
     this.live.clear();
   }
 
@@ -159,7 +166,35 @@ export class Workspace {
       line: f.loc?.line,
       hosts: f.hosts,
       alsoIn: f.alsoIn,
+      detail: f.key.split("|").slice(2).join("|") || undefined,
+      accepted: f.accepted ? { reason: f.accepted.reason, by: f.accepted.by, date: f.accepted.date } : undefined,
     };
+  }
+
+  /** Records findings as intended in the clusters' .smartmet-config-check.json. */
+  accept(req: AcceptRequest, user: string): EditResult {
+    if (!req.reason?.trim()) return { ok: false, message: "A reason is needed", changed: [] };
+    const changes: Change[] = [];
+    for (const name of [req.cluster, ...(req.alsoClusters ?? [])]) {
+      const c = this.cluster(name);
+      const file = this.inside(c, ACCEPTED_FILE);
+      const created = !existsSync(file);
+      const before = created ? "" : readFileSync(file, "utf8");
+      const after = addAccepted(c.root, {
+        rule: req.rule,
+        path: req.path || undefined,
+        contains: req.contains || undefined,
+        reason: req.reason.trim(),
+        by: user,
+        date: new Date().toISOString().slice(0, 10),
+      });
+      changes.push({ file, before, after, created });
+    }
+    this.undoStack.push(changes);
+    this.redoStack = [];
+    this.track(changes);
+    this.reload();
+    return { ok: true, changed: changes.map((ch) => this.describe(ch)) };
   }
 
   state(user: string): StateDto {
@@ -393,7 +428,10 @@ export class Workspace {
       if (current !== (redo ? ch.before : ch.after))
         return { ok: false, conflict: true, message: `${ch.file} changed outside the editor`, changed: [] };
     }
-    for (const ch of changes) writeFileSync(ch.file, redo ? ch.after : ch.before);
+    for (const ch of changes) {
+      if (!redo && ch.created) unlinkSync(ch.file);
+      else writeFileSync(ch.file, redo ? ch.after : ch.before);
+    }
     from.pop();
     to.push(changes);
     this.reload();

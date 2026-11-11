@@ -5,12 +5,62 @@ import type { Target } from "../App";
 
 const LEVELS: Level[] = ["error", "warning", "notice"];
 
-export function Findings({ state, cluster, go }: { state: StateDto; cluster?: string; go: (t: Target) => void }) {
+function Accept({ f, onDone }: { f: FindingDto; onDone: (message: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [also, setAlso] = useState<string[]>([]);
+  if (!open)
+    return (
+      <button className="small" title="Record this finding as intended, with a reason" onClick={() => setOpen(true)}>
+        Accept
+      </button>
+    );
+  return (
+    <form
+      className="accept"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void api
+          .accept({ cluster: f.cluster, rule: f.rule, path: f.path, contains: f.detail, reason, alsoClusters: also })
+          .then((r) => onDone(r.ok ? "Accepted" : (r.message ?? "Not accepted")), (err: Error) => onDone(err.message));
+      }}
+    >
+      <input autoFocus placeholder="Why this is intended" value={reason} onChange={(e) => setReason(e.target.value)} size={40} />
+      {f.alsoIn.map((c) => (
+        <label key={c}>
+          <input type="checkbox" checked={also.includes(c)} onChange={(e) => setAlso(e.target.checked ? [...also, c] : also.filter((x) => x !== c))} />
+          {c}
+        </label>
+      ))}
+      <button type="submit" disabled={!reason.trim()}>
+        Accept
+      </button>
+      <button type="button" onClick={() => setOpen(false)}>
+        Cancel
+      </button>
+    </form>
+  );
+}
+
+export function Findings({
+  state,
+  cluster,
+  go,
+  onChanged,
+  notify,
+}: {
+  state: StateDto;
+  cluster?: string;
+  go: (t: Target) => void;
+  onChanged: () => Promise<void>;
+  notify: (s: string) => void;
+}) {
   const [all, setAll] = useState<FindingDto[]>([]);
   const [levels, setLevels] = useState<Set<Level>>(new Set(["error", "warning"]));
   const [rule, setRule] = useState("");
   const [text, setText] = useState("");
   const [onlyCluster, setOnlyCluster] = useState(true);
+  const [showAccepted, setShowAccepted] = useState(false);
 
   useEffect(() => {
     void api.findings().then(setAll);
@@ -20,6 +70,7 @@ export function Findings({ state, cluster, go }: { state: StateDto; cluster?: st
   const shown = all.filter(
     (f) =>
       levels.has(f.level) &&
+      (showAccepted || !f.accepted) &&
       (!rule || f.rule === rule) &&
       (!onlyCluster || f.cluster === cluster) &&
       (!text || `${f.path} ${f.message}`.toLowerCase().includes(text.toLowerCase())),
@@ -54,12 +105,15 @@ export function Findings({ state, cluster, go }: { state: StateDto; cluster?: st
         <label>
           <input type="checkbox" checked={onlyCluster} onChange={(e) => setOnlyCluster(e.target.checked)} /> only {cluster}
         </label>
+        <label>
+          <input type="checkbox" checked={showAccepted} onChange={(e) => setShowAccepted(e.target.checked)} /> accepted ({all.filter((f) => f.accepted && (!onlyCluster || f.cluster === cluster)).length})
+        </label>
         <span className="muted">{shown.length} shown</span>
       </div>
       <table className="findings">
         <tbody>
           {shown.map((f, i) => (
-            <tr key={i}>
+            <tr key={i} className={f.accepted ? "accepted" : ""}>
               <td>
                 <span className={`lv ${f.level}`}>{f.level}</span>
               </td>
@@ -82,6 +136,20 @@ export function Findings({ state, cluster, go }: { state: StateDto; cluster?: st
                 <span className="rule">{f.rule}</span> {f.message}
                 {f.hosts && f.hosts.length > 0 && <span className="muted"> hosts: {f.hosts.join(", ")}</span>}
                 {f.alsoIn.length > 0 && <span className="also">also in {f.alsoIn.join(", ")}</span>}
+                {f.accepted ? (
+                  <div className="muted">
+                    accepted: {f.accepted.reason}
+                    {f.accepted.by ? ` (${f.accepted.by}${f.accepted.date ? `, ${f.accepted.date}` : ""})` : ""}
+                  </div>
+                ) : (
+                  <Accept
+                    f={f}
+                    onDone={(m) => {
+                      notify(m);
+                      void onChanged();
+                    }}
+                  />
+                )}
               </td>
             </tr>
           ))}

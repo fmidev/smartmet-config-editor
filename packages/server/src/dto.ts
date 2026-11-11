@@ -11,6 +11,10 @@ export interface FindingDto {
   line?: number;
   hosts?: string[];
   alsoIn: string[];
+  /** What the finding is about (a setting path, a producer, a value), for accepting it. */
+  detail?: string;
+  /** Accepted in the cluster's .smartmet-config-check.json. */
+  accepted?: { reason: string; by?: string; date?: string };
 }
 
 export interface ClusterDto {
@@ -78,6 +82,16 @@ export interface ModuleDto {
   format: string;
   schema?: { source: string; doc?: string };
   rows: SettingRowDto[];
+}
+
+export interface AcceptRequest {
+  cluster: string;
+  rule: string;
+  path?: string;
+  contains?: string;
+  reason: string;
+  /** Accept the same finding in these clusters too. */
+  alsoClusters?: string[];
 }
 
 export interface DriftDto {

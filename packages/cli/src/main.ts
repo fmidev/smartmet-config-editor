@@ -13,6 +13,7 @@ import {
   formatJson,
   formatText,
   liveCheckClusters,
+  markAccepted,
   loadSchemas,
   prepare,
   type ClusterSpec,
@@ -31,6 +32,8 @@ Options:
                       checkouts (<repo>/cnf/config-schema.json). Repeatable. Default:
                       ${DEFAULT_SCHEMA_DIR}
   --no-schemas        do not check settings against module schemas
+  (findings listed in a cluster's .smartmet-config-check.json are shown as accepted and do
+   not fail the check)
   --live              also ask each backend host's running server what it has loaded
                       (public admin requests only, one host at a time)
   --live-url <tmpl>   URL of a host's server for --live (default http://{host}:{port})
@@ -82,10 +85,10 @@ async function main(): Promise<number> {
   const schemas = values["no-schemas"] ? undefined : loadSchemas(values.schemas ?? [DEFAULT_SCHEMA_DIR]);
   const all = checkClusters(specs, { schemas });
   if (values.live) all.push(...(await liveCheckClusters(specs, { urlTemplate: values["live-url"] })));
-  const findings = prepare(all, roots);
+  const findings = prepare(markAccepted(all, roots), roots);
   const shown = findings.filter((f) => RANK[f.level] <= RANK[minLevel]);
   process.stdout.write(`${values.format === "json" ? formatJson(shown) : formatText(shown)}\n`);
-  return findings.some((f) => RANK[f.level] <= RANK[failOn]) ? 1 : 0;
+  return findings.some((f) => !f.accepted && RANK[f.level] <= RANK[failOn]) ? 1 : 0;
 }
 
 /** Validates single files of one module against its schema. */

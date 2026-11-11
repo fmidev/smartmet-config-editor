@@ -108,7 +108,7 @@ export function App() {
         </div>
       )}
       <main>
-        {target.view === "findings" && <Findings key={generation} state={state} cluster={cluster} go={setTarget} />}
+        {target.view === "findings" && <Findings key={generation} state={state} cluster={cluster} go={setTarget} onChanged={refresh} notify={setNotice} />}
         {target.view === "settings" && cluster && (
           <Settings key={`${generation}-${cluster}`} state={state} cluster={cluster} path={target.path} go={setTarget} onChanged={refresh} notify={setNotice} />
         )}

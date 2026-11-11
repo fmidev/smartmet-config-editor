@@ -1,4 +1,5 @@
 import type {
+  AcceptRequest,
   DriftDto,
   EditRequest,
   EditResult,
@@ -56,6 +57,7 @@ export const api = {
   edit: (req: EditRequest) => call<EditResult>("POST", "/api/edit", req),
   undo: () => call<EditResult>("POST", "/api/undo"),
   redo: () => call<EditResult>("POST", "/api/redo"),
+  accept: (req: AcceptRequest) => call<EditResult>("POST", "/api/accept", req),
   live: (cluster: string) => call<FindingDto[]>("POST", "/api/live", { cluster }),
   lastLive: (cluster: string) => call<FindingDto[] | null>("GET", `/api/live?cluster=${enc(cluster)}`),
   reload: () => call<{ ok: boolean }>("POST", "/api/reload"),

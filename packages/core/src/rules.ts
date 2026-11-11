@@ -218,7 +218,7 @@ function unreferenced(ctx: Ctx, all: string[]): void {
   for (const f of all) {
     if (reached.has(f) || dirs.some((d) => f.startsWith(d))) continue;
     const r = rel(ctx, f);
-    if (/(^|\/)(README|LICENSE)[^/]*$|^\.git/.test(r)) continue;
+    if (/(^|\/)(README|LICENSE)[^/]*$|^\.git|^\.smartmet-config-check\.json$/.test(r)) continue;
     emit(ctx, "unreferenced-file", "notice", `no configuration refers to ${r}`, { file: f, line: 1 }, "");
   }
 }

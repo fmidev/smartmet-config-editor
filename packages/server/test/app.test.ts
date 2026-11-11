@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -153,5 +153,17 @@ describe("editor server", () => {
     expect(execFileSync("git", ["-C", alpha, "branch", "--show-current"], { encoding: "utf8" }).trim()).toBe("fix-port");
     const push = await ctx.call<{ ok: boolean; message: string }>("POST", "/api/commit", { cluster: "alpha", branch: "fix-port", message: "y", push: true });
     expect(push.body.ok).toBe(false);
+  });
+
+  it("accepts findings into the cluster's file and undoes it", async () => {
+    const findings = (await ctx.call<Array<{ rule: string; detail?: string; accepted?: unknown; path?: string }>>("GET", "/api/findings?cluster=alpha")).body;
+    const f = findings.find((x) => x.rule === "default-used" && x.detail === "verbose")!;
+    const r = await ctx.call<{ ok: boolean }>("POST", "/api/accept", { cluster: "alpha", rule: f.rule, path: f.path, contains: f.detail, reason: "fine" });
+    expect(r.body.ok).toBe(true);
+    const after = (await ctx.call<typeof findings>("GET", "/api/findings?cluster=alpha")).body;
+    expect(after.find((x) => x.rule === "default-used" && x.detail === "verbose")?.accepted).toMatchObject({ reason: "fine", by: expect.any(String) });
+    expect(after.some((x) => x.rule === "unreferenced-file" && x.path === ".smartmet-config-check.json")).toBe(false);
+    expect((await ctx.call<{ ok: boolean }>("POST", "/api/undo")).body.ok).toBe(true);
+    expect(existsSync(join(alpha, ".smartmet-config-check.json"))).toBe(false);
   });
 });

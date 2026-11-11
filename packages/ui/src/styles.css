@@ -422,3 +422,21 @@ pre.diff .del {
     max-height: 30vh;
   }
 }
+
+tr.accepted {
+  opacity: 0.6;
+}
+
+form.accept {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-left: 0.5rem;
+  flex-wrap: wrap;
+}
+
+button.small {
+  margin-left: 0.5rem;
+  font-size: 12px;
+  padding: 0 0.4rem;
+}

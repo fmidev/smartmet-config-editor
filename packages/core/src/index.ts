@@ -20,6 +20,8 @@ export type { ClusterSpec, Cluster, Role, HostModule, ParsedFile, FileFormat } f
 export { prepare, formatText, formatJson } from "./report.js";
 export { loadSchemas, SchemaRegistry, DEFAULT_SCHEMA_DIR } from "./schema/load.js";
 export { liveCheck } from "./live.js";
+export { ACCEPTED_FILE, addAccepted, markAccepted, readAccepted } from "./accepted.js";
+export type { Acceptance, AcceptedFinding } from "./accepted.js";
 export type { LiveOptions } from "./live.js";
 export { validate, durationSeconds } from "./schema/validate.js";
 export type { Schema, Node, GroupNode, ScalarNode, ListNode, OneOfNode, OverridesNode, RefNode, ScalarTypeName, StringFormat } from "./schema/types.js";

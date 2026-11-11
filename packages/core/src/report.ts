@@ -1,4 +1,5 @@
 import { relative } from "node:path";
+import type { Acceptance } from "./accepted.js";
 import type { Finding, Level } from "./types.js";
 
 const ORDER: Record<Level, number> = { error: 0, warning: 1, notice: 2 };
@@ -8,6 +9,7 @@ export interface ReportedFinding extends Finding {
   /** Relative file path. */
   path?: string;
   alsoIn: string[];
+  accepted?: Acceptance;
 }
 
 /** Adds relative paths and cross-cluster matches, and sorts by level, cluster, file and line. */
@@ -40,10 +42,12 @@ export function formatText(findings: ReportedFinding[]): string {
     const where = f.path ? `${f.cluster}/${f.path}:${f.loc?.line ?? 0}` : f.cluster;
     const hosts = f.hosts?.length ? ` [hosts: ${f.hosts.join(", ")}]` : "";
     const also = f.alsoIn.length ? ` (also in ${f.alsoIn.join(", ")})` : "";
-    return `${where}: ${f.level} [${f.rule}] ${f.message}${hosts}${also}`;
+    const ok = f.accepted ? ` [accepted: ${f.accepted.reason}]` : "";
+    return `${where}: ${f.level} [${f.rule}] ${f.message}${hosts}${also}${ok}`;
   });
-  const count = (l: Level) => findings.filter((f) => f.level === l).length;
-  lines.push(`${count("error")} error(s), ${count("warning")} warning(s), ${count("notice")} notice(s)`);
+  const count = (l: Level) => findings.filter((f) => f.level === l && !f.accepted).length;
+  const accepted = findings.filter((f) => f.accepted).length;
+  lines.push(`${count("error")} error(s), ${count("warning")} warning(s), ${count("notice")} notice(s)${accepted ? `, ${accepted} accepted` : ""}`);
   return lines.join("\n");
 }
 
