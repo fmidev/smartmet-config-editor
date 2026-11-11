@@ -1,0 +1,424 @@
+:root {
+  --bg: #fbfbfa;
+  --panel: #ffffff;
+  --text: #1d2125;
+  --muted: #6b7178;
+  --line: #e3e5e8;
+  --accent: #1d5fa8;
+  --accent-bg: #e8f0fa;
+  --error: #b42318;
+  --error-bg: #fdecea;
+  --warning: #9a5b00;
+  --warning-bg: #fff4dc;
+  --notice: #3c6e47;
+  --notice-bg: #edf6ef;
+  --code-bg: #f2f3f5;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15181b;
+    --panel: #1c2024;
+    --text: #e3e6e9;
+    --muted: #949aa1;
+    --line: #2d3238;
+    --accent: #7fb2ec;
+    --accent-bg: #1f3048;
+    --error: #ff8a80;
+    --error-bg: #3a1d1b;
+    --warning: #ffc266;
+    --warning-bg: #3a2c12;
+    --notice: #8fd19e;
+    --notice-bg: #1b3022;
+    --code-bg: #262b30;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+a {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+button {
+  font: inherit;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+button.active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+input,
+select {
+  font: inherit;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+code,
+pre {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+code {
+  background: var(--code-bg);
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  word-break: break-all;
+}
+
+header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-wrap: wrap;
+}
+
+header nav,
+header .clusters,
+header .actions {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+header .actions {
+  margin-left: auto;
+}
+
+.counts .lv {
+  margin-left: 0.3rem;
+}
+
+.dirty {
+  color: var(--warning);
+  margin-left: 0.25rem;
+}
+
+.user {
+  color: var(--muted);
+}
+
+main {
+  padding: 0.75rem 1rem;
+}
+
+.notice {
+  margin: 0.5rem 1rem 0;
+  padding: 0.4rem 0.75rem;
+  background: var(--accent-bg);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.fatal,
+.loading {
+  padding: 2rem;
+}
+
+.toolbar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.bad {
+  color: var(--error);
+}
+
+.lv {
+  display: inline-block;
+  padding: 0 0.4rem;
+  border-radius: 3px;
+  font-size: 12px;
+}
+
+.lv.error {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.lv.warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.lv.notice {
+  background: var(--notice-bg);
+  color: var(--notice);
+}
+
+.lv-text.error {
+  color: var(--error);
+}
+
+.lv-text.warning {
+  color: var(--warning);
+}
+
+.lv-text.notice {
+  color: var(--notice);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  background: var(--panel);
+}
+
+td,
+th {
+  border-bottom: 1px solid var(--line);
+  padding: 0.3rem 0.5rem;
+  vertical-align: top;
+  text-align: left;
+}
+
+th {
+  font-weight: 600;
+  color: var(--muted);
+  position: sticky;
+  top: 2.6rem;
+  background: var(--panel);
+}
+
+.findings .where {
+  white-space: nowrap;
+}
+
+.findings .small {
+  margin-left: 0.5rem;
+  font-size: 12px;
+}
+
+.rule {
+  color: var(--muted);
+  font-size: 12px;
+  margin-right: 0.3rem;
+}
+
+.also {
+  margin-left: 0.5rem;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(14rem, 22rem) 1fr;
+  gap: 1rem;
+}
+
+.split aside {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 6rem);
+  overflow: auto;
+  position: sticky;
+  top: 3.5rem;
+}
+
+.split aside a {
+  display: flex;
+  flex-direction: column;
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.split aside a.active {
+  background: var(--accent-bg);
+}
+
+.split aside .module {
+  font-weight: 600;
+}
+
+.split aside .muted {
+  font-size: 12px;
+}
+
+.settings .name {
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.settings .type {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.settings .doc {
+  font-size: 13px;
+}
+
+.settings .default {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.settings .ops {
+  white-space: nowrap;
+}
+
+.settings .ops button {
+  margin-left: 0.25rem;
+}
+
+.settings tr.unknown .name,
+.settings tr.removed .name {
+  color: var(--warning);
+}
+
+.tag {
+  margin-left: 0.4rem;
+  font-size: 11px;
+  padding: 0 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.tag.bad {
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.hosts {
+  font-size: 12px;
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.2rem;
+}
+
+tr.row-error td:first-child {
+  box-shadow: inset 3px 0 var(--error);
+}
+
+tr.row-warning td:first-child {
+  box-shadow: inset 3px 0 var(--warning);
+}
+
+tr.row-notice td:first-child {
+  box-shadow: inset 3px 0 var(--notice);
+}
+
+tr.editor td {
+  background: var(--accent-bg);
+}
+
+tr.editor form {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.also-apply {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--muted);
+}
+
+.source pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.source td {
+  border-bottom: none;
+  padding: 0 0.5rem;
+}
+
+.source .ln {
+  color: var(--muted);
+  text-align: right;
+  user-select: none;
+  width: 3.5rem;
+}
+
+.source tr.current {
+  background: var(--accent-bg);
+}
+
+.commit {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.commit .wide input {
+  width: 32rem;
+  max-width: 70vw;
+}
+
+pre.diff,
+pre.status {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 0.5rem;
+  overflow: auto;
+  max-height: 60vh;
+}
+
+pre.diff .add {
+  color: var(--notice);
+}
+
+pre.diff .del {
+  color: var(--error);
+}
+
+@media (max-width: 800px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+
+  .split aside {
+    position: static;
+    max-height: 30vh;
+  }
+}
