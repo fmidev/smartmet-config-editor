@@ -348,7 +348,8 @@ export function mergeMappings(mainText: string, choices: MergeChoice[], rules = 
       let pos = members.findIndex((x) => lessThan(key, levelKey(rules, x.m)));
       if (pos < 0) pos = members.length;
       if (!choice.newDefault && enabled(n)) {
-        const def = members.findIndex((x) => enabled(x.m));
+        // Only a default the file already had is kept; lines inserted now are ordered by level.
+        const def = members.findIndex((x) => x.order < 0 && enabled(x.m));
         if (def >= 0 && pos <= def) pos = def + 1;
       }
       // Insert after the member before pos (or before the first member: after the line preceding it).

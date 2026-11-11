@@ -55,3 +55,12 @@ describe("merging automatic mapping lines", () => {
     expect(out.endsWith(`${line("ZZZ", "T-K", "T-K", 6, "2", "E")}\n${g}\n`)).toBe(true);
   });
 });
+
+describe("a new group from several automatic lines", () => {
+  it("orders the group by level even when the lines come in text order", () => {
+    const t20 = line("NEWP", "T-K", "T-K", 20, "0", "E");
+    const t2 = line("NEWP", "T-K", "T-K", 6, "2", "E");
+    const out = mergeMappings(MAIN, [{ line: t20 }, { line: t2 }]).split("\n");
+    expect(out.indexOf(t2)).toBeLessThan(out.indexOf(t20));
+  });
+});
