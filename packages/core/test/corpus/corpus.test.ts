@@ -152,7 +152,7 @@ describe.skipIf(!corpus)("corpus", () => {
               continue;
             }
             const expected = new Map(before);
-            if (op === "set") expected.set(path, `${type}:${type === "string" ? "edited value" : String(literal.type === "array" ? "" : literal.value)}`);
+            if (op === "set") expected.set(path, `${type}:${type === "string" ? "edited value" : String((literal as { value: unknown }).value)}`);
             else for (const k of before.keys()) if (k === path || k.startsWith(`${path}.`)) expected.delete(k);
             const diff = [...new Set([...expected.keys(), ...after.keys()])].filter((k) => expected.get(k) !== after.get(k));
             if (diff.length) failures.push(`${relative(corpus, file)}: ${op} ${path} also changed ${diff.slice(0, 3).join(", ")}`);

@@ -129,3 +129,60 @@ describe("schema validation", () => {
     expect(durationSeconds("1x")).toBeUndefined();
   });
 });
+
+describe("grid-files format schemas", () => {
+  const schema: Schema = {
+    schema: "smartmet-config-schema/1",
+    module: "engines.gridlike",
+    format: "gridconf",
+    root: {
+      type: "group",
+      settings: {
+        smartmet: {
+          type: "group",
+          settings: {
+            engine: {
+              type: "group",
+              settings: {
+                grid: {
+                  type: "group",
+                  settings: {
+                    enabled: { type: "bool", default: true },
+                    port: { type: "int", mandatory: true },
+                    ratio: { type: "float", default: 1.0 },
+                    name: { type: "string" },
+                    files: { type: "array", items: { type: "string" } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+
+  it("checks grid-files values: quoted numbers fail, case-insensitive names, arrays", async () => {
+    const { parseGridConfig } = await import("../src/gridconf/parse.js");
+    const { gridToDocument } = await import("../src/gridconf/tree.js");
+    const root = tree({
+      "g.cfg": `PORT_VAR = "8200"
+smartmet : { engine : { grid : {
+  Enabled = "true"
+  port = $(PORT_VAR)
+  ratio = 2
+  name = 1234
+  files = [ "a", "b" ]
+  extra = 1
+} } }
+`,
+    });
+    const g = parseGridConfig(join(root, "g.cfg"));
+    const doc = gridToDocument(g);
+    const registry = new SchemaRegistry();
+    registry.add(schema);
+    const entry = registry.get("engines.gridlike")!;
+    const issues = validate(doc, entry.schema, entry.defs).map((i) => `${i.level} ${i.rule} ${i.path}`);
+    expect(issues).toEqual(["error setting-type smartmet.engine.grid.Enabled", "warning unknown-setting smartmet.engine.grid.extra"]);
+  });
+});

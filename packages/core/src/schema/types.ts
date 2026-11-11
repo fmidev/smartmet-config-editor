@@ -98,7 +98,8 @@ export interface Schema {
   module: string;
   /** RPM package that ships the module. */
   package?: string;
-  format: "libconfig";
+  /** The file format: libconfig, or the grid-files configuration format. */
+  format: "libconfig" | "gridconf";
   doc?: string;
   /** Schemas whose root settings are merged into this one (the server extends spine's main settings). */
   extends?: string[];

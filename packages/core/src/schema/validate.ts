@@ -89,7 +89,34 @@ class Validator {
     private readonly schema: Schema,
     private readonly defs: Record<string, Node>,
     private readonly label: string,
+    private readonly mode: "libconfig" | "gridconf" = "libconfig",
   ) {}
+
+  /** Whether a scalar of this type is read correctly as the node's type. */
+  private compatible(s: Scalar, type: string): boolean {
+    if (this.mode === "libconfig") return s.type === type;
+    // grid-files: everything is text; numbers and booleans must not be quoted.
+    switch (type) {
+      case "string":
+        return true;
+      case "int":
+      case "int64":
+        return s.type === "int" || s.type === "int64";
+      case "float":
+        return s.type === "int" || s.type === "int64" || s.type === "float";
+      case "bool":
+        return s.type === "bool";
+      default:
+        return false;
+    }
+  }
+
+  private memberNode(settings: Record<string, Node>, name: string): Node | undefined {
+    if (settings[name] || this.mode === "libconfig") return settings[name];
+    const lower = name.toLowerCase();
+    const key = Object.keys(settings).find((k) => k.toLowerCase() === lower);
+    return key ? settings[key] : undefined;
+  }
 
   private emit(rule: string, level: Level, message: string, loc: Loc, path: string) {
     this.issues.push({ rule, level, message, loc, path });
@@ -122,7 +149,7 @@ class Validator {
         case "overrides":
           return value.kind === "list";
         default:
-          return value.kind === "scalar" && value.type === node.type;
+          return value.kind === "scalar" && this.compatible(value, node.type);
       }
     }
     return false;
@@ -170,12 +197,22 @@ class Validator {
         this.overrides(value, path, loc);
         return;
       default:
-        if (value.kind !== "scalar" || value.type !== node.type) this.typeError(value, node.type, path, loc);
+        if (value.kind !== "scalar" || !this.compatible(value, node.type)) this.typeError(value, node.type, path, loc);
         else this.scalar(value, node, path);
     }
   }
 
   private typeError(value: Value, expected: string, path: string, loc: Loc) {
+    if (this.mode === "gridconf") {
+      const quoted = value.kind === "scalar" && (value as { quoted?: boolean }).quoted;
+      const what = value.kind === "scalar" ? (quoted ? "quoted text" : `the text ${show(value.value)}`) : describe(value);
+      const effect =
+        quoted ? "grid-files refuses quoted numbers and booleans, so the module fails to start"
+        : expected === "bool" ? "grid-files accepts only true/false/yes/no and fails otherwise"
+        : "grid-files reads text that is not a number as 0";
+      this.emit("setting-type", quoted || expected === "bool" ? "error" : "warning", `${path} is ${what}, but ${this.label} reads it as ${TYPE_WORDS[expected] ?? expected}; ${effect}`, loc, path);
+      return;
+    }
     this.emit(
       "setting-type",
       "error",
@@ -250,7 +287,7 @@ class Validator {
     }
     for (const m of group.members) {
       const p = join(m.name);
-      const known = settings[m.name];
+      const known = this.memberNode(settings, m.name);
       if (known) this.value(m.value, known, p, m.loc);
       else if (node.named && namedNames.has(m.name)) this.inRepeated(() => this.value(m.value, node.named!.node, p, m.loc));
       else if (node.map) {
@@ -272,7 +309,7 @@ class Validator {
       }
     }
     for (const [name, child] of Object.entries(settings)) {
-      if (group.members.some((m) => m.name === name)) continue;
+      if (group.members.some((m) => m.name === name || (this.mode === "gridconf" && m.name.toLowerCase() === name.toLowerCase()))) continue;
       this.absent(child, join(name), group.loc);
     }
   }
@@ -356,7 +393,7 @@ class Validator {
 /** Validates a parsed (and variable-expanded) libconfig document against a schema. */
 export function validate(doc: Document, schema: Schema, defs: Record<string, Node>): SchemaIssue[] {
   const label = schema.module === "server" ? "the server" : schema.module;
-  const v = new Validator(schema, defs, label);
+  const v = new Validator(schema, defs, label, schema.format === "gridconf" ? "gridconf" : "libconfig");
   v.group(doc.root, schema.root, "");
   return v.issues;
 }

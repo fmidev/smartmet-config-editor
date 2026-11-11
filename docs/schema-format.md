@@ -27,6 +27,11 @@ the settings, and update it in the same commit as that code.
 - `module`: the module's name as the server's main file names it: `engines.<name>` or
   `plugins.<name>`. The main file itself is `server` (smartmet-server), which extends `spine`
   (the settings spine reads from the main file).
+- `format`: `libconfig`, or `gridconf` for modules configured in the grid-files format (grid
+  engine, grid-gui, grid-admin, the grid-files library). In `gridconf` files every value is
+  text: names are compared case-insensitively, `int`, `float` and `bool` settings must be
+  unquoted (the getters throw on quoted values; `bool` accepts true/false/yes/no), any value
+  is accepted for a `string`, and top-level `VARIABLE = ...` definitions are not settings.
 - `extends`: schemas whose root settings and `defs` are merged into this one.
 - `defs`: named nodes for `$ref`.
 - `root`: a group node: the top level of the file.

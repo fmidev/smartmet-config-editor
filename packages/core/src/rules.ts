@@ -5,6 +5,7 @@ import { parseEngineProducers, parseLoaderProducers, type ProducerRef } from "./
 import { walkScalars } from "./libconfig/tree.js";
 import type { SchemaRegistry } from "./schema/load.js";
 import { validate } from "./schema/validate.js";
+import { gridToDocument } from "./gridconf/tree.js";
 import { Secret } from "./secrets.js";
 import type { Finding, Level, Loc } from "./types.js";
 
@@ -291,13 +292,15 @@ function schemas(ctx: Ctx, registry: SchemaRegistry): void {
   const seen = new Set<string>();
   const missing = new Set<string>();
   for (const { pf } of docs) {
-    if (!pf.libconfig || !pf.module) continue;
+    if (!pf.module) continue;
+    const doc = pf.libconfig ?? (pf.grid ? gridToDocument(pf.grid) : undefined);
+    if (!doc) continue;
     const entry = registry.get(pf.module);
     if (!entry) {
       missing.add(pf.module);
       continue;
     }
-    for (const issue of validate(pf.libconfig, entry.schema, entry.defs)) {
+    for (const issue of validate(doc, entry.schema, entry.defs)) {
       const loc = issue.loc.line > 0 ? issue.loc : { file: issue.loc.file, line: 1 };
       const k = `${issue.rule}|${loc.file}|${loc.line}|${issue.path}`;
       if (seen.has(k)) continue;
