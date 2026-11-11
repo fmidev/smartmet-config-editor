@@ -2,7 +2,7 @@ import type { Document, Group, Scalar, Value } from "../libconfig/tree.js";
 import { lookup } from "../libconfig/tree.js";
 import { Secret } from "../secrets.js";
 import type { Level, Loc } from "../types.js";
-import { isRef, type GroupNode, type Node, type ScalarNode, type Schema } from "./types.js";
+import { isRef, type GroupNode, type Node, type RefersTo, type ScalarNode, type Schema } from "./types.js";
 
 /** A schema finding before it is attached to a cluster. */
 export interface SchemaIssue {
@@ -71,8 +71,12 @@ function suggest(name: string, known: string[]): string[] {
     .slice(0, 3);
 }
 
+/** Names another module defines, or undefined when that module is not configured. */
+export type NameResolver = (ref: RefersTo) => Set<string> | undefined;
+
 class Validator {
   readonly issues: SchemaIssue[] = [];
+  resolver?: NameResolver;
   /** Inside elements that repeat (list items, producers, modules): defaults are not reported there. */
   private repeated = 0;
 
@@ -240,6 +244,13 @@ class Validator {
         this.emit("setting-range", level, `${path} = ${v} is above the maximum ${node.max}${node.unit ? ` ${node.unit}` : ""}`, s.loc, path);
     }
     if (typeof v === "string" && node.format) this.format(v, node, path, s.loc);
+    if (typeof v === "string" && node.refersTo && this.resolver) {
+      const ref = node.refersTo;
+      const names = this.resolver(ref);
+      const cmp = (x: string) => (ref.ignoreCase ? x.toLowerCase() : x);
+      if (names && !ref.allow?.includes(v) && ![...names].some((n) => cmp(n) === cmp(v)))
+        this.emit("unknown-reference", "warning", `${path} = ${show(v)} is not defined in ${ref.module} (${ref.names})`, s.loc, path);
+    }
   }
 
   private format(v: string, node: ScalarNode, path: string, loc: Loc) {
@@ -391,9 +402,10 @@ class Validator {
 }
 
 /** Validates a parsed (and variable-expanded) libconfig document against a schema. */
-export function validate(doc: Document, schema: Schema, defs: Record<string, Node>): SchemaIssue[] {
+export function validate(doc: Document, schema: Schema, defs: Record<string, Node>, resolver?: NameResolver): SchemaIssue[] {
   const label = schema.module === "server" ? "the server" : schema.module;
   const v = new Validator(schema, defs, label, schema.format === "gridconf" ? "gridconf" : "libconfig");
+  v.resolver = resolver;
   v.group(doc.root, schema.root, "");
   return v.issues;
 }

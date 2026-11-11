@@ -35,6 +35,24 @@ interface Common {
   since?: string;
   /** A credential: its value is never shown. */
   secret?: boolean;
+  /** The value names something defined in another module of the same server (see RefersTo). */
+  refersTo?: RefersTo;
+}
+
+/**
+ * A reference to names defined by another module: the strings of the array (or the member
+ * names of the group) at `names` in that module's configuration, plus the `aliases` member of
+ * each named group if given. Example: {"module": "engines.querydata", "names": "producers",
+ * "aliases": "alias"}.
+ */
+export interface RefersTo {
+  module: string;
+  names: string;
+  aliases?: string;
+  /** Comparison ignores case. */
+  ignoreCase?: boolean;
+  /** Values that are always accepted (keywords such as "default"). */
+  allow?: string[];
 }
 
 export interface ScalarNode extends Common {

@@ -114,6 +114,7 @@ similar) are read from there; overriding any other setting has no effect and is 
 | `removed` | No longer read: setting it has no effect. The text says what replaced it and since when. |
 | `since` | Package version that added the setting. |
 | `secret` | A credential. |
+| `refersTo` | The value names something another module defines: `{"module": "engines.querydata", "names": "producers", "aliases": "alias", "ignoreCase": false, "allow": ["default"]}` takes the strings of that module's `producers` array (or the member names of a group) and each named group's `alias` values; other values are reported as `unknown-reference`. Not checked when the cluster does not configure that module. |
 
 ## What the checker reports
 
@@ -127,6 +128,7 @@ similar) are read from there; overriding any other setting has no effect and is 
 | `removed-setting` | warning | a `removed` setting is set |
 | `deprecated-setting` | notice | a `deprecated` setting is set |
 | `override-ignored` | warning | an `overrides` entry sets a setting that is not read per host |
+| `unknown-reference` | warning | a `refersTo` value the other module does not define |
 | `default-used` | notice | a setting with a default is not set (one notice per absent group; none inside repeated elements such as producers) |
 
 ## Checking a module's own configurations

@@ -186,3 +186,24 @@ smartmet : { engine : { grid : {
     expect(issues).toEqual(["error setting-type smartmet.engine.grid.Enabled", "warning unknown-setting smartmet.engine.grid.extra"]);
   });
 });
+
+describe("references to other modules", () => {
+  it("reports names the referenced module does not define", () => {
+    const schema: Schema = {
+      schema: "smartmet-config-schema/1",
+      module: "plugins.p",
+      format: "libconfig",
+      root: {
+        type: "group",
+        settings: {
+          producer: { type: "string", refersTo: { module: "engines.querydata", names: "producers", aliases: "alias", allow: ["default"] } },
+          list: { type: "array", items: { type: "string", refersTo: { module: "engines.querydata", names: "producers", ignoreCase: true } } },
+        },
+      },
+    };
+    const doc = parseLibconfig(join(tree({ "p.conf": 'producer = "pal";\nlist = ["ECMWF", "nope"];\n' }), "p.conf"));
+    const resolver = () => new Set(["ecmwf", "pal_skandinavia", "pal"]);
+    expect(validate(doc, schema, {}, resolver).map((i) => `${i.rule} ${i.path}`)).toEqual(["unknown-reference list.[1]"]);
+    expect(validate(doc, schema, {}, () => undefined)).toEqual([]);
+  });
+});

@@ -2,7 +2,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { relative } from "node:path";
 import { listFiles, type Cluster, type ParsedFile, type PathMapper } from "./cluster.js";
 import { parseEngineProducers, parseLoaderProducers, type ProducerRef } from "./gridconf/producers.js";
-import { walkScalars } from "./libconfig/tree.js";
+import { lookup, walkScalars } from "./libconfig/tree.js";
+import type { RefersTo } from "./schema/types.js";
 import type { SchemaRegistry } from "./schema/load.js";
 import { validate } from "./schema/validate.js";
 import { gridToDocument } from "./gridconf/tree.js";
@@ -271,6 +272,28 @@ function schemas(ctx: Ctx, registry: SchemaRegistry): void {
   for (const pf of ctx.cluster.files.values()) if (pf.module !== "server") docs.push({ pf });
   const seen = new Set<string>();
   const missing = new Set<string>();
+  // Names defined by the cluster's modules, for refersTo.
+  const resolver = (ref: RefersTo): Set<string> | undefined => {
+    const docs2 = [...ctx.cluster.files.values()].filter((pf) => pf.module === ref.module);
+    if (docs2.length === 0) return undefined;
+    const names = new Set<string>();
+    for (const pf of docs2) {
+      const d = pf.libconfig ?? (pf.grid ? gridToDocument(pf.grid) : undefined);
+      const v = d ? lookup(d.root, ref.names) : undefined;
+      if (!v) continue;
+      const add = (n: string) => {
+        names.add(n);
+        if (!ref.aliases || !d) return;
+        const g = lookup(d.root, n);
+        const a = g?.kind === "group" ? lookup(g, ref.aliases) : undefined;
+        if (a?.kind === "scalar" && typeof a.value === "string") names.add(a.value);
+        if (a?.kind === "array" || a?.kind === "list") for (const i of a.items) if (i.kind === "scalar" && typeof i.value === "string") names.add(i.value);
+      };
+      if (v.kind === "array" || v.kind === "list") for (const i of v.items) if (i.kind === "scalar" && typeof i.value === "string") add(i.value);
+      if (v.kind === "group") for (const m of v.members) add(m.name);
+    }
+    return names;
+  };
   for (const { pf } of docs) {
     if (!pf.module) continue;
     const doc = pf.libconfig ?? (pf.grid ? gridToDocument(pf.grid) : undefined);
@@ -280,7 +303,7 @@ function schemas(ctx: Ctx, registry: SchemaRegistry): void {
       missing.add(pf.module);
       continue;
     }
-    for (const issue of validate(doc, entry.schema, entry.defs)) {
+    for (const issue of validate(doc, entry.schema, entry.defs, resolver)) {
       const loc = issue.loc.line > 0 ? issue.loc : { file: issue.loc.file, line: 1 };
       const k = `${issue.rule}|${loc.file}|${loc.line}|${issue.path}`;
       if (seen.has(k)) continue;
