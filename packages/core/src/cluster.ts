@@ -284,6 +284,7 @@ export function loadCluster(spec: ClusterSpec, mapper: PathMapper): Cluster {
   const baseEnv = spec.env ?? {};
 
   const parseModule = (m: HostModule, env: Record<string, string>, via: string) => {
+    if (m.configfile) m.configfile = resolve(m.configfile);
     if (!m.configfile || files.has(m.configfile) || m.format === "unchecked") return;
     if (!existsSync(m.configfile)) return;
     const pf = m.format === "gridconf" ? parseGrid(m.configfile, env, read, via) : parseLib(m.configfile, env, read, via);
@@ -359,11 +360,12 @@ export function loadCluster(spec: ClusterSpec, mapper: PathMapper): Cluster {
           continue;
         }
         if (typeof v !== "string") continue;
-        const target = existsSync(v) ? v : mapper.map(v)?.file;
+        const found = existsSync(v) ? v : mapper.map(v)?.file;
+        const target = found ? resolve(found) : undefined;
         if (!target || files.has(target) || !existsSync(target)) continue;
         const parsed = parseGrid(target, baseEnv, read, `${a.name} in ${relative(root, pf.file)}`);
         // smartmet.library.grid-files.configFile names the grid-files library configuration.
-        if (/(^|\.)library\.grid-files\.configFile$/i.test(a.name)) parsed.module = "libraries.grid-files";
+        if (/(^|\.)grid-files\.configFile$/i.test(a.name)) parsed.module = "libraries.grid-files";
         files.set(target, parsed);
         added = true;
       }
