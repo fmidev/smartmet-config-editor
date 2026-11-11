@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# Internal test corpus expectations never go into this public repository
+corpus-expectations*.json
+reference/config-dump

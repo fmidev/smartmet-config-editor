@@ -1,0 +1,20 @@
+{
+  "name": "@smartmet-config-editor/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "smartmet-config-check": "dist/main.js"
+  },
+  "dependencies": {
+    "@smartmet-config-editor/core": "*"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.21",
+    "typescript": "5.8.3"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  }
+}
