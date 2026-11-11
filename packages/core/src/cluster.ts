@@ -44,6 +44,8 @@ export interface ParsedFile {
   unknownVariables: UnknownVariable[];
   /** How the file is reached, for messages. */
   via: string;
+  /** The module whose schema applies: "server" for a role's main file, "engines.querydata", ... */
+  module?: string;
 }
 
 /** One engine or plugin as one host sees it. */
@@ -284,7 +286,9 @@ export function loadCluster(spec: ClusterSpec, mapper: PathMapper): Cluster {
   const parseModule = (m: HostModule, env: Record<string, string>, via: string) => {
     if (!m.configfile || files.has(m.configfile) || m.format === "unchecked") return;
     if (!existsSync(m.configfile)) return;
-    files.set(m.configfile, m.format === "gridconf" ? parseGrid(m.configfile, env, read, via) : parseLib(m.configfile, env, read, via));
+    const pf = m.format === "gridconf" ? parseGrid(m.configfile, env, read, via) : parseLib(m.configfile, env, read, via);
+    pf.module = `${m.section}.${m.name}`;
+    files.set(m.configfile, pf);
   };
 
   for (const mainName of findRoles(root)) {
@@ -307,6 +311,7 @@ export function loadCluster(spec: ClusterSpec, mapper: PathMapper): Cluster {
     for (const host of hosts) {
       const env = host ? { ...baseEnv, HOSTNAME: host } : baseEnv;
       const pf = host ? parseLib(main, env, read, mainName) : probe;
+      pf.module = "server";
       const modules: HostModule[] = [];
       if (pf.libconfig) {
         for (const section of ["engines", "plugins"] as const) {

@@ -1,0 +1,131 @@
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parseLibconfig } from "../src/libconfig/parse.js";
+import { SchemaRegistry } from "../src/schema/load.js";
+import type { Schema } from "../src/schema/types.js";
+import { durationSeconds, validate } from "../src/schema/validate.js";
+import { tree } from "./helpers.js";
+
+const base: Schema = {
+  schema: "smartmet-config-schema/1",
+  module: "base",
+  format: "libconfig",
+  root: {
+    type: "group",
+    settings: {
+      verbose: { type: "bool", default: false, hostOverride: true },
+      port: { type: "int", default: 8080, min: 1, max: 65535, rangeLevel: "error" },
+      old: { type: "int", removed: "use new" },
+      overrides: { type: "overrides" },
+    },
+  },
+};
+
+const engine: Schema = {
+  schema: "smartmet-config-schema/1",
+  module: "engines.example",
+  format: "libconfig",
+  extends: ["base"],
+  defs: {
+    producer: {
+      type: "group",
+      additional: "error",
+      settings: {
+        directory: { type: "string", mandatory: true },
+        maxdistance: { type: "float", default: -1.0 },
+        update_interval: { type: "string", format: "duration", minSeconds: 60, rangeLevel: "error", default: "PT1H" },
+        alias: { type: "oneOf", options: [{ type: "string" }, { type: "array", items: { type: "string" } }] },
+      },
+    },
+  },
+  root: {
+    type: "group",
+    settings: {
+      producers: { type: "array", mandatory: true, items: { type: "string" } },
+      cache: { type: "group", settings: { size: { type: "int64", default: 0 }, count: { type: "int", default: 10 } } },
+      mode: { type: "string", enum: ["fast", "slow"], default: "fast" },
+    },
+    named: { namesFrom: "producers", node: { $ref: "producer" } },
+  },
+};
+
+function run(text: string) {
+  const registry = new SchemaRegistry();
+  registry.add(base);
+  registry.add(engine);
+  const entry = registry.get("engines.example")!;
+  const doc = parseLibconfig(join(tree({ "e.conf": text }), "e.conf"));
+  return validate(doc, entry.schema, entry.defs).map((i) => `${i.level} ${i.rule} ${i.path}: ${i.message}`);
+}
+
+describe("schema validation", () => {
+  it("accepts a valid configuration and reports the defaults used", () => {
+    const issues = run(`
+      producers = ["a"];
+      a: { directory = "/data/a"; maxdistance = 50.0; alias = ["x", "y"]; };
+      cache: { size = 1000L; count = 5; };
+      mode = "slow"; verbose = true; port = 80;`);
+    expect(issues).toEqual([]);
+  });
+
+  it("reports libconfig type mismatches as errors with a hint", () => {
+    const issues = run(`producers = ["a"]; a: { directory = "/d"; maxdistance = 50; }; cache: { size = 1000; };`);
+    expect(issues).toContainEqual(expect.stringMatching(/^error setting-type a\.maxdistance: .*decimal point/));
+    expect(issues).toContainEqual(expect.stringMatching(/^error setting-type cache\.size: .*L suffix/));
+  });
+
+  it("checks values, ranges, durations and oneOf", () => {
+    const issues = run(`producers = ["a"]; a: { directory = "/d"; update_interval = "30s"; alias = 5; }; mode = "medium"; port = 0;`);
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^error setting-range a\.update_interval: .*shorter than 60/),
+        expect.stringMatching(/^error setting-type a\.alias: .*a string or an array/),
+        expect.stringMatching(/^error setting-value mode: .*not one of "fast", "slow"/),
+        expect.stringMatching(/^error setting-range port: .*below the minimum 1/),
+      ]),
+    );
+  });
+
+  it("reports missing, unknown, misspelt, orphan and removed settings", () => {
+    const issues = run(`producers = ["a", "b"]; a: { dirctory = "/d"; }; c: { directory = "/c"; }; old = 1; modes = "fast";`);
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^error missing-setting b: settings for b, listed in producers, are missing/),
+        expect.stringMatching(/^error missing-setting a\.directory: .*mandatory/),
+        expect.stringMatching(/^error unknown-setting a\.dirctory: .*did you mean directory\?/),
+        expect.stringMatching(/^warning unknown-setting c: .*producers does not list it/),
+        expect.stringMatching(/^warning removed-setting old: .*use new/),
+        expect.stringMatching(/^warning unknown-setting modes: .*did you mean mode\?/),
+      ]),
+    );
+  });
+
+  it("reports defaults once per absent group and never inside repeated elements", () => {
+    const issues = run(`producers = ["a"]; a: { directory = "/d"; };`).filter((i) => i.includes("default-used")).sort();
+    expect(issues).toEqual([
+      expect.stringMatching(/cache is not set; .*defaults of its 2 setting/),
+      expect.stringMatching(/mode is not set; .*default "fast"/),
+      expect.stringMatching(/port is not set; .*default 8080/),
+      expect.stringMatching(/verbose is not set; .*default false/),
+    ]);
+  });
+
+  it("accepts host overrides only for host-specific settings", () => {
+    const issues = run(`producers = []; overrides: ( { name = ["h1"]; verbose = true; port = 81; nonsense = 1; } );`);
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^warning override-ignored overrides\.\[0\]\.port: .*no effect/),
+        expect.stringMatching(/^warning unknown-setting overrides\.\[0\]\.nonsense/),
+      ]),
+    );
+    expect(issues.some((i) => i.includes("overrides.[0].verbose"))).toBe(false);
+  });
+
+  it("parses durations as macgyver does", () => {
+    expect(durationSeconds("PT1H")).toBe(3600);
+    expect(durationSeconds("P1DT30M")).toBe(88200);
+    expect(durationSeconds("90")).toBe(5400); // minutes by default
+    expect(durationSeconds("2h")).toBe(7200);
+    expect(durationSeconds("1x")).toBeUndefined();
+  });
+});

@@ -3,6 +3,8 @@ import { relative } from "node:path";
 import { listFiles, type Cluster, type ParsedFile, type PathMapper } from "./cluster.js";
 import { parseEngineProducers, parseLoaderProducers, type ProducerRef } from "./gridconf/producers.js";
 import { walkScalars } from "./libconfig/tree.js";
+import type { SchemaRegistry } from "./schema/load.js";
+import { validate } from "./schema/validate.js";
 import { Secret } from "./secrets.js";
 import type { Finding, Level, Loc } from "./types.js";
 
@@ -278,8 +280,35 @@ function overrideHosts(ctx: Ctx): void {
   }
 }
 
+/**
+ * Settings checked against the module schemas: types, values, unknown and removed settings,
+ * mandatory settings and the defaults that apply. Main files are checked for every host.
+ */
+function schemas(ctx: Ctx, registry: SchemaRegistry): void {
+  const docs: Array<{ pf: ParsedFile; host?: string }> = [];
+  for (const role of ctx.cluster.roles) for (const [host, { file }] of role.perHost) docs.push({ pf: file, host });
+  for (const pf of ctx.cluster.files.values()) if (pf.module !== "server") docs.push({ pf });
+  const seen = new Set<string>();
+  const missing = new Set<string>();
+  for (const { pf } of docs) {
+    if (!pf.libconfig || !pf.module) continue;
+    const entry = registry.get(pf.module);
+    if (!entry) {
+      missing.add(pf.module);
+      continue;
+    }
+    for (const issue of validate(pf.libconfig, entry.schema, entry.defs)) {
+      const loc = issue.loc.line > 0 ? issue.loc : { file: issue.loc.file, line: 1 };
+      const k = `${issue.rule}|${loc.file}|${loc.line}|${issue.path}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      emit(ctx, issue.rule, issue.level, issue.message, loc, issue.path);
+    }
+  }
+}
+
 /** Runs every rule on a loaded cluster. */
-export function check(cluster: Cluster, mapper: PathMapper): Finding[] {
+export function check(cluster: Cluster, mapper: PathMapper, registry?: SchemaRegistry): Finding[] {
   const ctx: Ctx = { cluster, mapper, findings: [] };
   const all = listFiles(cluster.root);
   parseErrors(ctx);
@@ -293,6 +322,7 @@ export function check(cluster: Cluster, mapper: PathMapper): Finding[] {
   commentValues(ctx);
   overrideHosts(ctx);
   committedSecrets(ctx);
+  if (registry) schemas(ctx, registry);
   return ctx.findings;
 }
 

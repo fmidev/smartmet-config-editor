@@ -5,7 +5,8 @@ Checks (and, later, edits) SmartMet Server cluster configurations: the `backend.
 
 This repository holds the checker: `smartmet-config-check`. It reads the configuration the way
 the servers do, reports errors, suspect settings and inconsistencies, and never shows a secret.
-Module schemas (types, defaults, documentation) will live in the module repositories; the editor
+Settings are checked against module schemas (types, ranges, defaults, removed settings) that
+live in the module repositories, see [docs/schema-format.md](docs/schema-format.md). The editor
 UI and live checks against running servers come later.
 
 ## Install and run
@@ -26,6 +27,11 @@ Options:
 - `--fail-on error|warning|notice`: the exit status is 1 if a finding of this level or worse exists (default `error`).
 - `--min-level error|warning|notice`: leave out lower levels from the output.
 - `--settings <file>`: per-cluster settings, see below.
+- `--schemas <path>`: module schemas: a schema file, a directory of schemas, or a directory of
+  module checkouts (`<repo>/cnf/config-schema.json`, for example `~/hub`). Repeatable. Default
+  `/usr/share/smartmet/config-schema`. `--no-schemas` skips the schema checks.
+- `--module <id> <file>...`: check single configuration files of one module against its schema,
+  for the module's own tests.
 
 The cluster name is the checkout directory's name.
 
@@ -74,6 +80,10 @@ The cluster name is the checkout directory's name.
 | `unreferenced-file` | notice | a file nothing refers to |
 | `committed-secret` | notice | credentials committed to the repository (counted, never shown) |
 
+With schemas, also `setting-type`, `setting-value`, `setting-range`, `missing-setting`,
+`unknown-setting`, `removed-setting`, `deprecated-setting`, `override-ignored` and
+`default-used`; see [docs/schema-format.md](docs/schema-format.md).
+
 Host-specific `overrides` are applied per host as spine does (first matching entry that has the
 setting; names match host name prefixes).
 
@@ -94,7 +104,8 @@ repository; to test against them:
 
 ```sh
 make -C reference    # config-dump, the reference parser built on the libconfig C library
-CONFIG_CORPUS=<dir with cluster checkouts> CONFIG_CORPUS_EXPECT=<expected.json> npm run test:corpus
+CONFIG_CORPUS=<dir with cluster checkouts> CONFIG_CORPUS_EXPECT=<expected.json> \
+  CONFIG_SCHEMAS=<schema paths, colon separated> npm run test:corpus
 ```
 
 The corpus tests compare this parser with libconfig on every `.conf` and `.cfg` file, check that

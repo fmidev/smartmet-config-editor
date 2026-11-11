@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { checkClusters, formatJson, formatText, isSecretName, listFiles, prepare, type ClusterSpec } from "../../src/index.js";
+import { checkClusters, formatJson, formatText, isSecretName, listFiles, loadSchemas, prepare, type ClusterSpec } from "../../src/index.js";
 import { ParseError, parseLibconfig } from "../../src/libconfig/parse.js";
 import type { Value } from "../../src/libconfig/tree.js";
 import { Secret } from "../../src/secrets.js";
@@ -13,6 +13,7 @@ import { Secret } from "../../src/secrets.js";
  *
  *   CONFIG_CORPUS         directory holding one checkout per cluster
  *   CONFIG_CORPUS_EXPECT  JSON: { "settings"?: {clusters: ...}, "expected": [{cluster, rule, path, line?, contains?}] }
+ *   CONFIG_SCHEMAS        optional, colon separated schema paths (see loadSchemas)
  *
  * The reference parser (reference/config-dump, `make -C reference`) must be built.
  * Failure messages never contain configuration values.
@@ -107,7 +108,8 @@ describe.skipIf(!corpus)("corpus", () => {
 
   const config = expectFile ? (JSON.parse(readFileSync(expectFile, "utf8")) as { settings?: { clusters?: Record<string, Partial<ClusterSpec>> }; expected: Expected[] }) : { expected: [] };
   const specs: ClusterSpec[] = clusters.map((name) => ({ ...(config.settings?.clusters?.[name] ?? {}), name, root: join(corpus, name) }));
-  const findings = corpus ? prepare(checkClusters(specs), Object.fromEntries(specs.map((s) => [s.name, s.root]))) : [];
+  const schemas = process.env.CONFIG_SCHEMAS ? loadSchemas(process.env.CONFIG_SCHEMAS.split(":")) : undefined;
+  const findings = corpus ? prepare(checkClusters(specs, { schemas }), Object.fromEntries(specs.map((s) => [s.name, s.root]))) : [];
 
   it.skipIf(!expectFile)("reports every known issue", () => {
     const missing = config.expected.filter(
