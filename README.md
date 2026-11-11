@@ -31,6 +31,9 @@ Options:
 - `--schemas <path>`: module schemas: a schema file, a directory of schemas, or a directory of
   module checkouts (`<repo>/cnf/config-schema.json`, for example `~/hub`). Repeatable. Default
   `/usr/share/smartmet/config-schema`. `--no-schemas` skips the schema checks.
+- `scripts/collect-schemas.sh <dir of checkouts> <out dir> [branch]` copies the schemas of a
+  branch (default `config-schema`) of every module checkout into one directory, named as the
+  RPMs install them, without touching the working trees; use the directory with `--schemas`.
 - `--module <id> <file>...`: check single configuration files of one module against its schema,
   for the module's own tests.
 
