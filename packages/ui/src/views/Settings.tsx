@@ -226,6 +226,12 @@ export function Settings({
     return [...info.modules].sort((a, b) => Number(mains.includes(b.file)) - Number(mains.includes(a.file)) || a.id.localeCompare(b.id) || a.file.localeCompare(b.file));
   }, [info]);
   const selected = path ?? files[0]?.file;
+  // Files of one module together (sputnik has a file per host).
+  const groups = useMemo(() => {
+    const map = new Map<string, typeof files>();
+    for (const m of files) map.set(m.id, [...(map.get(m.id) ?? []), m]);
+    return [...map.entries()];
+  }, [files]);
   const [module, setModule] = useState<ModuleDto>();
   const [filter, setFilter] = useState("");
   const [onlySet, setOnlySet] = useState(false);
@@ -259,12 +265,27 @@ export function Settings({
   return (
     <section className="split">
       <aside>
-        {files.map((m) => (
-          <a key={m.file} className={m.file === selected ? "active" : ""} onClick={() => go({ view: "settings", cluster, path: m.file })} title={m.via}>
-            <span className="module">{m.id}</span>
-            <span className="muted">{m.file}</span>
-          </a>
-        ))}
+        {groups.map(([id, list]) =>
+          list.length <= 2 ? (
+            list.map((m) => (
+              <a key={m.file} className={m.file === selected ? "active" : ""} onClick={() => go({ view: "settings", cluster, path: m.file })} title={m.via}>
+                <span className="module">{m.id}</span>
+                <span className="muted">{m.file}</span>
+              </a>
+            ))
+          ) : (
+            <details key={id} open={list.some((m) => m.file === selected)}>
+              <summary>
+                <span className="module">{id}</span> <span className="muted">{list.length} files</span>
+              </summary>
+              {list.map((m) => (
+                <a key={m.file} className={m.file === selected ? "active" : ""} onClick={() => go({ view: "settings", cluster, path: m.file })} title={m.via}>
+                  <span className="muted">{m.file}</span>
+                </a>
+              ))}
+            </details>
+          ),
+        )}
       </aside>
       <div className="content">
         {error && <div className="bad">{error}</div>}
