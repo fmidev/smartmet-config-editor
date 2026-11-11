@@ -9,6 +9,7 @@
   },
   "devDependencies": {
     "@smartmet-config-editor/server": "*",
+    "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/node": "22.15.21",
     "@types/react": "19.3.0",
