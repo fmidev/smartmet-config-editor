@@ -214,3 +214,53 @@ export function planRemove(doc: Document, path: string, read: (file: string) => 
 export function applyEdit(text: string, edit: TextEdit): string {
   return text.slice(0, edit.start) + edit.text + text.slice(edit.end);
 }
+
+/**
+ * Plans setting a value for some hosts only: in the `overrides` entry whose names are exactly
+ * these hosts (created if needed, and `overrides` itself too), as spine's host overrides read it.
+ */
+export function planOverride(
+  doc: Document,
+  hosts: string[],
+  path: string,
+  literal: Literal,
+  read: (file: string) => string,
+): TextEdit {
+  if (hosts.length === 0) throw new EditError("No hosts given");
+  const wanted = [...hosts].sort().join("\n");
+  const overrides = doc.root.members.find((m) => m.name === "overrides");
+  if (overrides && overrides.value.kind !== "list") throw new EditError("overrides is not a list");
+  const list = overrides?.value.kind === "list" ? overrides.value : undefined;
+  const index = list?.items.findIndex((item) => {
+    if (item.kind !== "group") return false;
+    const names = item.members.find((m) => m.name === "name")?.value;
+    if (!names || (names.kind !== "array" && names.kind !== "list")) return false;
+    return names.items.map((n) => (n.kind === "scalar" ? String(n.value) : "")).sort().join("\n") === wanted;
+  });
+  if (list && index !== undefined && index >= 0) return planSet(doc, `overrides.[${index}].${path}`, literal, read);
+
+  const parts = splitPath(path);
+  if (parts.some((p) => typeof p === "number")) throw new EditError("Host overrides cannot set list elements");
+  const names = formatLiteral({ type: "array", items: hosts.map((h) => ({ type: "string", value: h })) });
+  const entry = `{ name = ${names}; ${nested(parts as string[], formatLiteral(literal), " = ")} }`;
+  const file = list ? overrides!.loc.file : doc.file;
+  const text = read(file);
+  if (!list) {
+    const unit = indentUnit(text);
+    const prefix = text.length === 0 || text.endsWith("\n") ? "" : "\n";
+    return { file, start: text.length, end: text.length, text: `${prefix}overrides:\n(\n${unit}${entry}\n);\n` };
+  }
+  const close = list.range!.end - 1; // the ")"
+  const last = list.items.at(-1);
+  if (!last?.range) {
+    const indent = indentOf(text, close) + indentUnit(text);
+    return { file, start: list.range!.start + 1, end: close, text: `\n${indent}${entry}\n${indentOf(text, close)}` };
+  }
+  const between = text.slice(last.range.end, close);
+  const m = /^([\s\S]*?)(\s*)$/.exec(between)!;
+  const content = m[1].includes(",") ? m[1] : `,${m[1]}`;
+  const indent = indentOf(text, last.range.start);
+  const ws = m[2].includes("\n") ? m[2] : ` `;
+  const sep = m[2].includes("\n") ? `\n${indent}` : " ";
+  return { file, start: last.range.end, end: close, text: `${content}${sep}${entry}${ws}` };
+}

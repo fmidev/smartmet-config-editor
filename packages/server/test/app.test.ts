@@ -166,4 +166,15 @@ describe("editor server", () => {
     expect((await ctx.call<{ ok: boolean }>("POST", "/api/undo")).body.ok).toBe(true);
     expect(existsSync(join(alpha, ".smartmet-config-check.json"))).toBe(false);
   });
+
+  it("sets a value for chosen hosts through overrides", async () => {
+    const file = (await ctx.call<FileDto>("GET", "/api/file?cluster=alpha&path=backend.conf")).body;
+    const r = await ctx.call<EditResult>("POST", "/api/edit", {
+      cluster: "alpha", path: "backend.conf", hash: file.hash, op: "set", setting: "verbose", literal: { type: "bool", value: false }, hosts: ["h2"],
+    });
+    expect(r.body.ok).toBe(true);
+    expect(readFileSync(join(alpha, "backend.conf"), "utf8")).toContain('overrides: ( { name = ["h2"]; verbose = false; } );');
+    const m = (await ctx.call<ModuleDto>("GET", "/api/module?cluster=alpha&path=backend.conf")).body;
+    expect(m.hosts).toEqual(["h1", "h2"]);
+  });
 });

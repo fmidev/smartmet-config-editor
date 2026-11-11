@@ -81,6 +81,8 @@ export interface ModuleDto {
   file: string;
   format: string;
   schema?: { source: string; doc?: string };
+  /** For a server main file: its hosts, for host-specific values. */
+  hosts?: string[];
   rows: SettingRowDto[];
 }
 
@@ -126,6 +128,8 @@ export interface EditRequest {
   op: "set" | "remove";
   setting: string;
   literal?: LiteralDto;
+  /** Set the value only for these hosts, in the main file's overrides. */
+  hosts?: string[];
   /** Apply the same edit to the same file in these other clusters too. */
   alsoClusters?: string[];
 }

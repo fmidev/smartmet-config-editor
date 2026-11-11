@@ -62,11 +62,12 @@ function Row({
   row: SettingRowDto;
   module: ModuleDto;
   others: string[];
-  apply: (row: SettingRowDto, op: "set" | "remove", text: string, also: string[]) => Promise<void>;
+  apply: (row: SettingRowDto, op: "set" | "remove", text: string, also: string[], hosts?: string[]) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [also, setAlso] = useState<string[]>([]);
+  const [hosts, setHosts] = useState<string[]>([]);
   const editable = module.format === "libconfig" && !row.removed && EDITABLE.has(row.type ?? "") && row.kind !== "group";
   // The value column already says when a default applies.
   const findings = row.findings.filter((f) => f.rule !== "default-used");
@@ -140,7 +141,7 @@ function Row({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                void apply(row, "set", text, also).then(() => setEditing(false));
+                void apply(row, "set", text, hosts.length ? [] : also, hosts).then(() => setEditing(false));
               }}
             >
               {row.type === "bool" ? (
@@ -166,7 +167,18 @@ function Row({
                   size={Math.min(80, Math.max(20, text.length + 4))}
                 />
               )}
-              {others.length > 0 && (
+              {row.hostOverride && module.hosts && module.hosts.length > 0 && (
+                <span className="also-apply" title="Set the value in overrides for these hosts only">
+                  only on
+                  {module.hosts.map((h) => (
+                    <label key={h}>
+                      <input type="checkbox" checked={hosts.includes(h)} onChange={(e) => setHosts(e.target.checked ? [...hosts, h] : hosts.filter((x) => x !== h))} />
+                      {h}
+                    </label>
+                  ))}
+                </span>
+              )}
+              {others.length > 0 && hosts.length === 0 && (
                 <span className="also-apply">
                   also in
                   {others.map((c) => (
@@ -228,11 +240,11 @@ export function Settings({
   // Clusters that have the same file: an edit can be applied to them too.
   const others = state.clusters.filter((c) => c.name !== cluster && c.modules.some((m) => m.file === selected)).map((c) => c.name);
 
-  const apply = async (row: SettingRowDto, op: "set" | "remove", text: string, also: string[]) => {
+  const apply = async (row: SettingRowDto, op: "set" | "remove", text: string, also: string[], hosts?: string[]) => {
     try {
       const file = await api.file(cluster, selected!);
       const literal = op === "set" ? toLiteral(row.type, text, row.value) : undefined;
-      const r = await api.edit({ cluster, path: selected!, hash: file.hash, op, setting: row.path, literal, alsoClusters: also });
+      const r = await api.edit({ cluster, path: selected!, hash: file.hash, op, setting: row.path, literal, alsoClusters: also, hosts: hosts?.length ? hosts : undefined });
       notify(r.ok ? `Saved ${row.path} in ${r.changed.map((c) => `${c.cluster}/${c.path}`).join(", ")}` : (r.message ?? "Not saved"));
       await onChanged();
     } catch (e) {

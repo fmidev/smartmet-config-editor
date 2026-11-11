@@ -2,7 +2,7 @@ import { loadCluster, PathMapper, type ClusterSpec } from "./cluster.js";
 import { check } from "./rules.js";
 export { check } from "./rules.js";
 export { gridToDocument } from "./gridconf/tree.js";
-export { applyEdit, EditError, formatLiteral, planRemove, planSet } from "./libconfig/edit.js";
+export { applyEdit, EditError, formatLiteral, planOverride, planRemove, planSet } from "./libconfig/edit.js";
 export type { Literal, TextEdit } from "./libconfig/edit.js";
 import type { SchemaRegistry } from "./schema/load.js";
 import type { Finding } from "./types.js";

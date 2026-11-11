@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { applyEdit, EditError, formatLiteral, planRemove, planSet, type Literal } from "../src/libconfig/edit.js";
+import { applyEdit, EditError, formatLiteral, planOverride, planRemove, planSet, type Literal } from "../src/libconfig/edit.js";
 import { parseLibconfig } from "../src/libconfig/parse.js";
 import { lookup, type Scalar } from "../src/libconfig/tree.js";
 import { tree } from "./helpers.js";
@@ -79,5 +79,26 @@ describe("libconfig edits", () => {
     expect(after).toContain('password = "pw-xyz"'); // untouched bytes stay
     const v = lookup(parseLibconfig(join(root, "m.conf")).root, "db.port") as Scalar;
     expect(v.value).toBe(1); // planning alone does not write
+  });
+
+  it("sets values for some hosts through overrides", () => {
+    const over = (text: string, hosts: string[], path: string, literal: Literal) => {
+      const root = tree({ "m.conf": text });
+      const file = join(root, "m.conf");
+      const edit = planOverride(parseLibconfig(file), hosts, path, literal, read);
+      const after = applyEdit(read(file), edit);
+      writeFileSync(file, after);
+      parseLibconfig(file);
+      return after;
+    };
+    const t = { type: "bool", value: true } as const;
+    expect(over("a = 1;\n", ["h1"], "verbose", t)).toBe('a = 1;\noverrides:\n(\n  { name = ["h1"]; verbose = true; }\n);\n');
+    expect(over('overrides:\n(\n\t{\n\t\tname = ["h2", "h1"];\n\t\tx = 1;\n\t}\n);\n', ["h1", "h2"], "plugins.wms.disabled", t)).toBe(
+      'overrides:\n(\n\t{\n\t\tname = ["h2", "h1"];\n\t\tx = 1;\n\t\tplugins: { wms: { disabled = true; }; };\n\t}\n);\n',
+    );
+    expect(over('overrides:\n(\n\t{ name = ["h2"]; x = 1; }\n);\n', ["h1"], "verbose", t)).toBe(
+      'overrides:\n(\n\t{ name = ["h2"]; x = 1; },\n\t{ name = ["h1"]; verbose = true; }\n);\n',
+    );
+    expect(over("overrides = ();\n", ["h1"], "verbose", t)).toBe('overrides = (\n  { name = ["h1"]; verbose = true; }\n);\n');
   });
 });

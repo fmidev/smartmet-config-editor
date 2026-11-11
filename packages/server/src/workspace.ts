@@ -16,7 +16,9 @@ import {
   lookup,
   parseLibconfig,
   PathMapper,
+  planOverride,
   planRemove,
+  formatLiteral,
   planSet,
   prepare,
   Secret,
@@ -350,6 +352,7 @@ export class Workspace {
       file: rel,
       format: pf.format,
       schema: entry ? { source: entry.schema.source ?? "", doc: entry.schema.doc } : undefined,
+      hosts: role?.hosts.filter(Boolean),
       rows,
     };
   }
@@ -377,7 +380,13 @@ export class Workspace {
       const read = (f: string) => texts.get(f) ?? readFileSync(f, "utf8");
       let edit;
       try {
-        edit = req.op === "set" ? planSet(doc, req.setting, req.literal as Literal, read) : planRemove(doc, req.setting, read);
+        if (req.hosts?.length && req.op !== "set") throw new Error("Only values can be set per host");
+        edit =
+          req.op === "remove"
+            ? planRemove(doc, req.setting, read)
+            : req.hosts?.length
+              ? planOverride(doc, req.hosts, req.setting, req.literal as Literal, read)
+              : planSet(doc, req.setting, req.literal as Literal, read);
       } catch (e) {
         return { ok: false, message: `${name}: ${(e as Error).message}`, changed: [] };
       }
@@ -388,8 +397,17 @@ export class Workspace {
       // Verify: the file still parses and the setting now is what was asked.
       try {
         const check = parseLibconfig(abs, { read });
-        const v = lookup(check.root, req.setting);
-        if (req.op === "remove" ? v !== undefined : !v) throw new Error("the setting did not change as asked");
+        if (req.hosts?.length) {
+          const expected = formatLiteral(req.literal as Literal);
+          for (const host of req.hosts) {
+            const v = hostLookup(check.root, host, req.setting);
+            if (!v || valueText(v).replace(/^"(.*)"$/, "$1") !== expected.replace(/^"(.*)"$/, "$1"))
+              throw new Error(`${host} would not get the value`);
+          }
+        } else {
+          const v = lookup(check.root, req.setting);
+          if (req.op === "remove" ? v !== undefined : !v) throw new Error("the setting did not change as asked");
+        }
       } catch (e) {
         return { ok: false, message: `${name}: the edit was not applied: ${(e as Error).message}`, changed: [] };
       }
