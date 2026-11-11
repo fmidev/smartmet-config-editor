@@ -6,6 +6,7 @@ Checks (and, later, edits) SmartMet Server cluster configurations: the `backend.
 This repository holds the checker, `smartmet-config-check`, and the editor,
 `smartmet-config-editor`. It reads the configuration the way
 the servers do, reports errors, suspect settings and inconsistencies, and never shows a secret.
+See [docs/ci.md](docs/ci.md) for checking configuration repositories in CI.
 Settings are checked against module schemas (types, ranges, defaults, removed settings) that
 live in the module repositories, see [docs/schema-format.md](docs/schema-format.md).
 
