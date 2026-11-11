@@ -3,11 +3,11 @@
 Checks (and, later, edits) SmartMet Server cluster configurations: the `backend.conf` /
 `frontend.conf` of a cluster with every engine, plugin and tool configuration they lead to.
 
-This repository holds the checker: `smartmet-config-check`. It reads the configuration the way
+This repository holds the checker, `smartmet-config-check`, and the editor,
+`smartmet-config-editor`. It reads the configuration the way
 the servers do, reports errors, suspect settings and inconsistencies, and never shows a secret.
 Settings are checked against module schemas (types, ranges, defaults, removed settings) that
-live in the module repositories, see [docs/schema-format.md](docs/schema-format.md). The editor
-UI and live checks against running servers come later.
+live in the module repositories, see [docs/schema-format.md](docs/schema-format.md).
 
 ## Install and run
 
@@ -61,6 +61,43 @@ The cluster name is the checkout directory's name.
   `smartmet.tools.*` settings are found automatically.
 - `formats`: `libconfig`, `gridconf` (grid-files configuration format) or `unchecked`, per
   module. Defaults: the grid engine, grid-gui and grid-admin use `gridconf`; q3 is `unchecked`.
+
+## The editor
+
+```sh
+npm ci && npm run build
+node packages/server/dist/cli.js --schemas ~/hub <cluster-checkout>...
+```
+
+It prints a URL with a one-time token (`http://127.0.0.1:8766/#token=...`); open it. On a shared
+internal host, run it behind an authenticating reverse proxy with `--user-header X-Remote-User`
+(the proxy sets the user name) and `--host` as needed; every user should work in their own
+checkouts. Options: `--port`, `--settings` and `--schemas` as for the checker, `--allow-push`,
+`--live-url`.
+
+Views:
+
+- **Findings**: everything the checker reports, filtered by level, rule and text, with the other
+  clusters that have the same issue. A finding can be accepted with a reason: it is recorded in
+  the cluster's `.smartmet-config-check.json` (also in the other clusters if chosen) and no
+  longer fails the check.
+- **Settings**: every setting of a module file as its schema describes it: value or default,
+  type, documentation, host specific values and findings. Values are edited in place with the
+  right libconfig type; a secret can be replaced but is never shown; "Use default" removes a
+  setting; a setting read per host can be set for chosen hosts only (an `overrides` entry); an
+  edit can be applied to the same file in other clusters at once.
+- **Files**: the files with their findings by line; secret values are shown as `<secret>`.
+- **Grid producers**: the grid engine's producer list next to the loaders' list; add a producer
+  to both, load a served one, or remove one from both.
+- **Drift**: settings that differ between clusters in files with the same name.
+- **Live**: what each backend host's running server has loaded, compared with the configuration.
+- **Git**: changed files, the diff (secrets masked), and commits of the editor's changes on a
+  topic branch. Commits to main or master are refused; pushing is off unless `--allow-push`.
+
+Every edit changes only the bytes it must, is verified by parsing the result before it is
+written, fails if the file changed since it was read, and can be undone and redone. Only
+libconfig files are edited (grid-format files are shown read only, apart from the producer
+lists).
 
 ## What it checks
 
