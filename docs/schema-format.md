@@ -112,6 +112,7 @@ similar) are read from there; overriding any other setting has no effect and is 
 | `hostOverride` | The setting may be given per host in `overrides`. |
 | `deprecated` | Still read, but should be replaced; the text says by what. |
 | `removed` | No longer read: setting it has no effect. The text says what replaced it and since when. |
+| `removedLevel` | `error` when the module refuses to start if the removed setting is given (default: warning). |
 | `since` | Package version that added the setting. |
 | `secret` | A credential. |
 | `refersTo` | The value names something another module defines: `{"module": "engines.querydata", "names": "producers", "aliases": "alias", "ignoreCase": false, "allow": ["default"]}` takes the strings of that module's `producers` array (or the member names of a group) and each named group's `alias` values; other values are reported as `unknown-reference`. Not checked when the cluster does not configure that module. |

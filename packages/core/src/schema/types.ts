@@ -31,6 +31,8 @@ interface Common {
   deprecated?: string;
   /** No longer read: setting it has no effect. The message says what replaced it. */
   removed?: string;
+  /** Level of a set `removed` setting: "error" when the module refuses to start with it. Default warning. */
+  removedLevel?: Level;
   /** Package version that added the setting. */
   since?: string;
   /** A credential: its value is never shown. */

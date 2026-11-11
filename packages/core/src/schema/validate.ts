@@ -162,7 +162,7 @@ class Validator {
   value(value: Value, raw: Node, path: string, loc: Loc): void {
     const node = this.resolve(raw);
     if (node.removed) {
-      this.emit("removed-setting", "warning", `${path} is no longer read by ${this.label}: ${node.removed}`, loc, path);
+      this.emit("removed-setting", node.removedLevel ?? "warning", `${path} is no longer read by ${this.label}: ${node.removed}`, loc, path);
       return;
     }
     if (node.deprecated)
