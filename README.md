@@ -93,6 +93,14 @@ Views:
 - **Files**: the files with their findings by line; secret values are shown as `<secret>`.
 - **Grid producers**: the grid engine's producer list next to the loaders' list; add a producer
   to both, load a served one, or remove one from both.
+- **Grid mappings**: the grid engine writes mappings for new parameters into automatic mapping
+  files (mappingUpdateFile) on each server's local disk. This view fetches them from a backend
+  host (`/admin?what=gridmappingupdates`, grid engine 26.11.11-2 or later) or takes pasted
+  lines, checks the interpolation methods (grid-files parameter definitions, the methods the
+  file's other mappings of the same parameter use, nearest interpolation for directions) and
+  inserts the chosen lines into the mapping files where they belong: existing lines never
+  move, and a new line goes after its group's current default unless you choose to make it
+  the new default. Lines already in a mapping file are listed separately.
 - **Drift**: settings that differ between clusters in files with the same name.
 - **Live**: what each backend host's running server has loaded, compared with the configuration.
 - **Git**: changed files, the diff (secrets masked), and commits of the editor's changes on a
@@ -120,6 +128,9 @@ lists).
 | `override-no-host` | notice | an `overrides` entry matching none of the cluster's hosts |
 | `unreferenced-file` | notice | a file nothing refers to |
 | `committed-secret` | notice | credentials committed to the repository (counted, never shown) |
+| `grid-mapping-default` | warning | a mapping group whose default (first E line) is a worse level than another E line (rules of gridmappings.py) |
+| `grid-mapping-direction` | warning | a direction parameter mapped without nearest (2) area interpolation |
+| `grid-mapping-duplicate` | warning | the same mapping twice in a file (the first one wins) |
 
 With schemas, also `setting-type`, `setting-value`, `setting-range`, `missing-setting`,
 `unknown-setting`, `removed-setting`, `deprecated-setting`, `override-ignored` and

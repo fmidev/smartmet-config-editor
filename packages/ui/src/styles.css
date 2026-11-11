@@ -449,3 +449,28 @@ button.small {
 .split aside details a {
   padding-left: 1.2rem;
 }
+
+textarea.paste {
+  width: 100%;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  margin-bottom: 0.75rem;
+}
+
+.mapping-file {
+  margin-bottom: 1.5rem;
+}
+
+.mappings code {
+  word-break: break-all;
+}
+
+label.newdefault {
+  display: block;
+  font-size: 12px;
+  color: var(--warning);
+}

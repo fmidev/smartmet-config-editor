@@ -8,6 +8,8 @@ import type { SchemaRegistry } from "./schema/load.js";
 import { validate } from "./schema/validate.js";
 import { gridToDocument } from "./gridconf/tree.js";
 import { findProducerFiles } from "./gridconf/producer-edit.js";
+import { findMappingFiles } from "./gridconf/files.js";
+import { lintMappings } from "./gridconf/mappings.js";
 import { Secret } from "./secrets.js";
 import type { Finding, Level, Loc } from "./types.js";
 
@@ -246,6 +248,13 @@ function committedSecrets(ctx: Ctx): void {
   }
 }
 
+/** The grid engine's parameter mapping files: default levels, direction interpolation, duplicates. */
+function gridMappingFiles(ctx: Ctx): void {
+  for (const f of findMappingFiles(ctx.cluster, ctx.mapper)) {
+    for (const l of lintMappings(readFileSync(f, "utf8"))) emit(ctx, l.rule, l.level, l.message, { file: f, line: l.lineno }, l.detail);
+  }
+}
+
 /** Host overrides (in any libconfig file) whose names match none of the cluster's hosts. */
 function overrideHosts(ctx: Ctx): void {
   const hosts = ctx.cluster.roles.flatMap((r) => r.hosts).filter(Boolean);
@@ -327,6 +336,7 @@ export function check(cluster: Cluster, mapper: PathMapper, registry?: SchemaReg
   unreferenced(ctx, all);
   commentValues(ctx);
   overrideHosts(ctx);
+  gridMappingFiles(ctx);
   committedSecrets(ctx);
   if (registry) schemas(ctx, registry);
   return ctx.findings;

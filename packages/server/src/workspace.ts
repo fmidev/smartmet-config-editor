@@ -7,6 +7,11 @@ import {
   check,
   gridToDocument,
   hostLookup,
+  findMappingFiles,
+  findParameterDefinitions,
+  mappingFileForType,
+  mergeMappings,
+  planMappingMerge,
   applyEdits,
   findProducerFiles,
   planAddProducer,
@@ -49,6 +54,10 @@ import type {
   FindingDto,
   GitDto,
   GridProducerRequest,
+  GridMappingsDto,
+  MappingMergeRequest,
+  MappingPlanDto,
+  MappingPlanRequest,
   GridProducersDto,
   Level,
   ModuleDto,
@@ -499,6 +508,92 @@ export class Workspace {
       }
     }
     for (const ch of changes) writeFileSync(ch.file, ch.after);
+    this.undoStack.push(changes);
+    this.redoStack = [];
+    this.track(changes);
+    this.reload();
+    return { ok: true, changed: changes.map((ch) => this.describe(ch)) };
+  }
+
+  gridMappings(clusterName: string): GridMappingsDto {
+    const c = this.cluster(clusterName);
+    const hosts = new Set<string>();
+    for (const role of c.roles)
+      for (const [host, { modules }] of role.perHost)
+        if (host && modules.some((m) => m.section === "engines" && m.name === "grid" && !m.disabled)) hosts.add(host);
+    return { cluster: clusterName, files: findMappingFiles(c, this.mapper).map((f) => relative(c.root, f)), hosts: [...hosts].sort() };
+  }
+
+  /** The automatic mapping lines of a host (or pasted ones) against the mapping files. */
+  async planMappings(req: MappingPlanRequest): Promise<MappingPlanDto> {
+    const c = this.cluster(req.cluster);
+    const files = findMappingFiles(c, this.mapper);
+    const definitions = findParameterDefinitions(c, this.mapper);
+    const byType = new Map<string, string[]>();
+    if (req.host) {
+      const role = c.roles.find((r) => r.perHost.has(req.host!));
+      if (!role) throw new UserError(`${req.host} is not a host of ${req.cluster}`);
+      const main = role.perHost.get(req.host)!.file.libconfig;
+      const port = main ? hostLookup(main.root, req.host, "port") : undefined;
+      const base = (this.liveUrl ?? "http://{host}:{port}")
+        .replace("{host}", req.host)
+        .replace("{port}", port?.kind === "scalar" ? String(port.value) : "8080");
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      try {
+        const r = await fetch(`${base}/admin?what=gridmappingupdates&format=json`, { signal: controller.signal });
+        if (!r.ok) throw new UserError(`${base}: HTTP ${r.status}; the server needs the grid engine's gridmappingupdates request`);
+        const rows = (await r.json()) as Array<Record<string, unknown>>;
+        for (const row of rows) {
+          const type = String(row.Type ?? "");
+          byType.set(type, [...(byType.get(type) ?? []), String(row.Line ?? "")]);
+        }
+      } catch (e) {
+        if (e instanceof UserError) throw e;
+        throw new UserError(`${base}: ${(e as Error).message}`);
+      } finally {
+        clearTimeout(timer);
+      }
+    } else {
+      if (!req.text || !req.type) throw new UserError("Give a host, or the lines and their type");
+      byType.set(req.type, req.text.split("\n"));
+    }
+    const result: MappingPlanDto = { files: [], unmatched: [] };
+    for (const [type, lines] of byType) {
+      const target = mappingFileForType(files, type);
+      if (!target) {
+        result.unmatched.push({ type, lines: lines.length });
+        continue;
+      }
+      const text = readFileSync(target, "utf8");
+      const plan = planMappingMerge(text, lines, {
+        definitions,
+        otherFiles: files.filter((f) => f !== target).map((f) => ({ name: relative(c.root, f), text: readFileSync(f, "utf8") })),
+      });
+      result.files.push({ type, path: relative(c.root, target), hash: hash(text), items: plan.items });
+    }
+    return result;
+  }
+
+  /** Inserts the chosen mapping lines; verifies that every existing line stays, in order. */
+  mergeMappingLines(req: MappingMergeRequest): EditResult {
+    const c = this.cluster(req.cluster);
+    const file = this.inside(c, req.path);
+    if (!findMappingFiles(c, this.mapper).includes(file)) return { ok: false, message: `${req.path} is not a mapping file of the grid engine`, changed: [] };
+    const before = readFileSync(file, "utf8");
+    if (hash(before) !== req.hash) return { ok: false, conflict: true, message: `${req.path} changed since it was read`, changed: [] };
+    let after: string;
+    try {
+      after = mergeMappings(before, req.choices);
+    } catch (e) {
+      return { ok: false, message: (e as Error).message, changed: [] };
+    }
+    const added = new Set(req.choices.map((ch) => ch.line));
+    const kept = after.split("\n").filter((l) => !added.has(l));
+    if (kept.join("\n") !== before.split("\n").join("\n"))
+      return { ok: false, message: "the merge would have changed existing lines; nothing was written", changed: [] };
+    writeFileSync(file, after);
+    const changes: Change[] = [{ file, before, after }];
     this.undoStack.push(changes);
     this.redoStack = [];
     this.track(changes);

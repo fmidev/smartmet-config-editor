@@ -2,7 +2,7 @@ import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
-import type { AcceptRequest, EditRequest, GridProducerRequest } from "./dto.js";
+import type { AcceptRequest, EditRequest, GridProducerRequest, MappingMergeRequest, MappingPlanRequest } from "./dto.js";
 import { UserError, type Workspace } from "./workspace.js";
 
 /**
@@ -68,6 +68,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.post("/api/edit", async (req) => workspace.edit(req.body as EditRequest));
   app.get("/api/grid-producers", async (req) => workspace.gridProducers(str(q(req).cluster)));
   app.post("/api/grid-producer", async (req) => workspace.gridProducer(req.body as GridProducerRequest));
+  app.get("/api/grid-mappings", async (req) => workspace.gridMappings(str(q(req).cluster)));
+  app.post("/api/grid-mappings/plan", async (req) => workspace.planMappings(req.body as MappingPlanRequest));
+  app.post("/api/grid-mappings/merge", async (req) => workspace.mergeMappingLines(req.body as MappingMergeRequest));
   app.post("/api/accept", async (req) => workspace.accept(req.body as AcceptRequest, user(req)));
   app.post("/api/undo", async () => workspace.undo(false));
   app.post("/api/redo", async () => workspace.undo(true));

@@ -113,6 +113,52 @@ export interface GridProducerRequest {
   alsoClusters?: string[];
 }
 
+export interface GridMappingsDto {
+  cluster: string;
+  /** The engine's mapping files, relative paths, in reading order. */
+  files: string[];
+  /** Backend hosts with the grid engine, to ask for their automatic mapping lines. */
+  hosts: string[];
+}
+
+export interface MappingPlanRequest {
+  cluster: string;
+  /** Ask this host's server (what=gridmappingupdates), or use the pasted lines. */
+  host?: string;
+  text?: string;
+  /** For pasted lines: fmi, newbase or netCdf. */
+  type?: string;
+}
+
+export interface MappingPlanDto {
+  /** Per target file. */
+  files: Array<{
+    type: string;
+    path: string;
+    hash: string;
+    items: Array<{
+      auto: string;
+      line: string;
+      status: "new" | "present" | "invalid";
+      presentIn?: string;
+      group: string;
+      defaultBefore?: string;
+      defaultInRuleOrder?: string;
+      changesDefault: boolean;
+      issues: Array<{ level: "error" | "warning" | "notice"; message: string }>;
+    }>;
+  }>;
+  /** Auto lines of a type with no mapping file. */
+  unmatched: Array<{ type: string; lines: number }>;
+}
+
+export interface MappingMergeRequest {
+  cluster: string;
+  path: string;
+  hash: string;
+  choices: Array<{ line: string; newDefault?: boolean }>;
+}
+
 export interface DriftDto {
   /** Relative file path present in several clusters. */
   path: string;

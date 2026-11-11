@@ -2,6 +2,16 @@ import { loadCluster, PathMapper, type ClusterSpec } from "./cluster.js";
 import { check } from "./rules.js";
 export { check } from "./rules.js";
 export { gridToDocument } from "./gridconf/tree.js";
+export {
+  describe as describeMapping,
+  mergeMappings,
+  parseMappings,
+  parseParameterDefinitions,
+  planMappingMerge,
+  Rules as MappingRules,
+} from "./gridconf/mappings.js";
+export type { MergeChoice, MergeItem, MergePlan, MappingIssue, ParameterDefinitions } from "./gridconf/mappings.js";
+export { findMappingFiles, findParameterDefinitions, mappingFileForType } from "./gridconf/files.js";
 export { applyEdits, findProducerFiles, planAddProducer, planRemoveProducer, producerStatus } from "./gridconf/producer-edit.js";
 export type { ProducerFiles, ProducerStatus } from "./gridconf/producer-edit.js";
 export { applyEdit, EditError, formatLiteral, planOverride, planRemove, planSet } from "./libconfig/edit.js";
