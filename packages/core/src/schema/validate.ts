@@ -338,10 +338,7 @@ class Validator {
         const r = this.resolve(c);
         return !r.removed && !r.deprecated;
       });
-      if (children.some(([, c]) => this.resolve(c).mandatory)) {
-        for (const [name, child] of children) this.absent(child, `${path}.${name}`, loc);
-        return;
-      }
+      // Mandatory members of an optional group are required only when the group is given.
       if (!this.repeated && children.length > 0)
         this.emit("default-used", "notice", `${path} is not set; ${this.label} uses the defaults of its ${children.length} setting(s)`, loc, path);
       return;

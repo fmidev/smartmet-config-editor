@@ -207,3 +207,17 @@ describe("references to other modules", () => {
     expect(validate(doc, schema, {}, () => undefined)).toEqual([]);
   });
 });
+
+describe("mandatory settings in optional groups", () => {
+  it("are required only when the group is given", () => {
+    const schema: Schema = {
+      schema: "smartmet-config-schema/1",
+      module: "m",
+      format: "libconfig",
+      root: { type: "group", settings: { g: { type: "group", settings: { a: { type: "int", mandatory: true }, b: { type: "int", default: 1 } } } } },
+    };
+    const run2 = (text: string) => validate(parseLibconfig(join(tree({ "m.conf": text }), "m.conf")), schema, {}).map((i) => `${i.rule} ${i.path}`);
+    expect(run2("x = 1;")).toEqual(["unknown-setting x", "default-used g"]);
+    expect(run2("g: { b = 2; };")).toEqual(["missing-setting g.a"]);
+  });
+});
