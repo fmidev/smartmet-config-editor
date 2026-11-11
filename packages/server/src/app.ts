@@ -2,7 +2,7 @@ import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
-import type { AcceptRequest, EditRequest } from "./dto.js";
+import type { AcceptRequest, EditRequest, GridProducerRequest } from "./dto.js";
 import { UserError, type Workspace } from "./workspace.js";
 
 /**
@@ -66,6 +66,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.post("/api/live", async (req) => workspace.liveCheck(str((req.body as Record<string, unknown>).cluster)));
   app.get("/api/live", async (req) => workspace.lastLive(str(q(req).cluster)) ?? null);
   app.post("/api/edit", async (req) => workspace.edit(req.body as EditRequest));
+  app.get("/api/grid-producers", async (req) => workspace.gridProducers(str(q(req).cluster)));
+  app.post("/api/grid-producer", async (req) => workspace.gridProducer(req.body as GridProducerRequest));
   app.post("/api/accept", async (req) => workspace.accept(req.body as AcceptRequest, user(req)));
   app.post("/api/undo", async () => workspace.undo(false));
   app.post("/api/redo", async () => workspace.undo(true));

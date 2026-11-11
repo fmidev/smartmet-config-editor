@@ -96,6 +96,23 @@ export interface AcceptRequest {
   alsoClusters?: string[];
 }
 
+export interface GridProducersDto {
+  cluster: string;
+  engineFiles: string[];
+  loaderFiles: string[];
+  producers: Array<{ name: string; geometries: string[]; served: boolean; concatOnly: boolean; loaded: boolean }>;
+}
+
+export interface GridProducerRequest {
+  cluster: string;
+  op: "add" | "remove";
+  name: string;
+  geometries?: string[];
+  /** Loader fields after the name, default "1;1;1" (flag; first loop; interval). */
+  fields?: string;
+  alsoClusters?: string[];
+}
+
 export interface DriftDto {
   /** Relative file path present in several clusters. */
   path: string;

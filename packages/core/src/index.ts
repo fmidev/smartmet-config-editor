@@ -2,6 +2,8 @@ import { loadCluster, PathMapper, type ClusterSpec } from "./cluster.js";
 import { check } from "./rules.js";
 export { check } from "./rules.js";
 export { gridToDocument } from "./gridconf/tree.js";
+export { applyEdits, findProducerFiles, planAddProducer, planRemoveProducer, producerStatus } from "./gridconf/producer-edit.js";
+export type { ProducerFiles, ProducerStatus } from "./gridconf/producer-edit.js";
 export { applyEdit, EditError, formatLiteral, planOverride, planRemove, planSet } from "./libconfig/edit.js";
 export type { Literal, TextEdit } from "./libconfig/edit.js";
 import type { SchemaRegistry } from "./schema/load.js";

@@ -7,6 +7,11 @@ import {
   check,
   gridToDocument,
   hostLookup,
+  applyEdits,
+  findProducerFiles,
+  planAddProducer,
+  planRemoveProducer,
+  producerStatus,
   ACCEPTED_FILE,
   addAccepted,
   markAccepted,
@@ -43,6 +48,8 @@ import type {
   FileDto,
   FindingDto,
   GitDto,
+  GridProducerRequest,
+  GridProducersDto,
   Level,
   ModuleDto,
   SettingRowDto,
@@ -457,6 +464,46 @@ export class Workspace {
       ok: true,
       changed: changes.map((ch) => ({ ...this.describe(ch), hash: hash(redo ? ch.after : ch.before) })),
     };
+  }
+
+  gridProducers(clusterName: string): GridProducersDto {
+    const c = this.cluster(clusterName);
+    const files = findProducerFiles(c, this.mapper);
+    return {
+      cluster: clusterName,
+      engineFiles: files.engine.map((f) => relative(c.root, f)),
+      loaderFiles: files.loader.map((f) => relative(c.root, f)),
+      producers: producerStatus(files),
+    };
+  }
+
+  /** Adds a grid producer to, or removes it from, both producer lists; all clusters or none. */
+  gridProducer(req: GridProducerRequest): EditResult {
+    const changes: Change[] = [];
+    for (const name of [req.cluster, ...(req.alsoClusters ?? [])]) {
+      const c = this.cluster(name);
+      const files = findProducerFiles(c, this.mapper);
+      for (const f of [...files.engine, ...files.loader]) this.inside(c, relative(c.root, f));
+      let edits;
+      try {
+        edits =
+          req.op === "add"
+            ? planAddProducer(files, req.name, req.geometries ?? [], req.fields ?? "1;1;1")
+            : planRemoveProducer(files, req.name);
+      } catch (e) {
+        return { ok: false, message: `${name}: ${(e as Error).message}`, changed: [] };
+      }
+      for (const file of new Set(edits.map((e) => e.file))) {
+        const before = readFileSync(file, "utf8");
+        changes.push({ file, before, after: applyEdits(before, edits.filter((e) => e.file === file)) });
+      }
+    }
+    for (const ch of changes) writeFileSync(ch.file, ch.after);
+    this.undoStack.push(changes);
+    this.redoStack = [];
+    this.track(changes);
+    this.reload();
+    return { ok: true, changed: changes.map((ch) => this.describe(ch)) };
   }
 
   /** Settings that differ between clusters in files with the same path. */

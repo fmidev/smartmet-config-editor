@@ -6,6 +6,8 @@ import type {
   FileDto,
   FindingDto,
   GitDto,
+  GridProducerRequest,
+  GridProducersDto,
   ModuleDto,
   StateDto,
 } from "@smartmet-config-editor/server/dto";
@@ -57,6 +59,8 @@ export const api = {
   edit: (req: EditRequest) => call<EditResult>("POST", "/api/edit", req),
   undo: () => call<EditResult>("POST", "/api/undo"),
   redo: () => call<EditResult>("POST", "/api/redo"),
+  gridProducers: (cluster: string) => call<GridProducersDto>("GET", `/api/grid-producers?cluster=${enc(cluster)}`),
+  gridProducer: (req: GridProducerRequest) => call<EditResult>("POST", "/api/grid-producer", req),
   accept: (req: AcceptRequest) => call<EditResult>("POST", "/api/accept", req),
   live: (cluster: string) => call<FindingDto[]>("POST", "/api/live", { cluster }),
   lastLive: (cluster: string) => call<FindingDto[] | null>("GET", `/api/live?cluster=${enc(cluster)}`),

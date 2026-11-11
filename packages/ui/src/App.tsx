@@ -6,9 +6,10 @@ import { Files } from "./views/Files";
 import { Findings } from "./views/Findings";
 import { Git } from "./views/Git";
 import { Live } from "./views/Live";
+import { GridProducers } from "./views/GridProducers";
 import { Settings } from "./views/Settings";
 
-export type View = "findings" | "settings" | "files" | "drift" | "live" | "git";
+export type View = "findings" | "settings" | "files" | "grid" | "drift" | "live" | "git";
 
 /** Where to go: a view, and optionally a cluster, file and line. */
 export interface Target {
@@ -22,6 +23,7 @@ const VIEWS: Array<[View, string]> = [
   ["findings", "Findings"],
   ["settings", "Settings"],
   ["files", "Files"],
+  ["grid", "Grid producers"],
   ["drift", "Drift"],
   ["live", "Live"],
   ["git", "Git"],
@@ -114,6 +116,9 @@ export function App() {
         )}
         {target.view === "files" && cluster && (
           <Files key={`${generation}-${cluster}`} state={state} cluster={cluster} path={target.path} line={target.line} />
+        )}
+        {target.view === "grid" && cluster && (
+          <GridProducers key={`${generation}-${cluster}`} state={state} cluster={cluster} onChanged={refresh} notify={setNotice} />
         )}
         {target.view === "drift" && <Drift key={generation} />}
         {target.view === "live" && cluster && <Live key={`${generation}-${cluster}`} cluster={cluster} go={setTarget} />}

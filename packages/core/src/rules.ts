@@ -6,6 +6,7 @@ import { walkScalars } from "./libconfig/tree.js";
 import type { SchemaRegistry } from "./schema/load.js";
 import { validate } from "./schema/validate.js";
 import { gridToDocument } from "./gridconf/tree.js";
+import { findProducerFiles } from "./gridconf/producer-edit.js";
 import { Secret } from "./secrets.js";
 import type { Finding, Level, Loc } from "./types.js";
 
@@ -98,36 +99,12 @@ function modules(ctx: Ctx): void {
   }
 }
 
-/** Producer files named by grid configurations: engine (served) and loader lists. */
-function producerFiles(ctx: Ctx): { engine: string[]; loader: string[] } {
-  const engine = new Set<string>();
-  const loader = new Set<string>();
-  for (const pf of ctx.cluster.files.values()) {
-    if (!pf.grid) continue;
-    for (const a of pf.grid.attributes) {
-      if (!/\.producerFile$/i.test(a.name)) continue;
-      let v: string | Secret;
-      try {
-        v = pf.grid.value(a);
-      } catch {
-        continue;
-      }
-      if (typeof v !== "string") continue;
-      const file = existsSync(v) ? v : ctx.mapper.map(v)?.file;
-      if (!file || !existsSync(file)) continue;
-      if (/\.engine\.grid\./i.test(a.name)) engine.add(file);
-      else if (/\.tools\./i.test(a.name)) loader.add(file);
-    }
-  }
-  return { engine: [...engine], loader: [...loader] };
-}
-
 /**
  * Grid producers served by the engine (including concatenation producers that extend a time
  * series) must be loaded by a loader, and loaded producers should be served.
  */
 function gridProducerLists(ctx: Ctx): void {
-  const { engine, loader } = producerFiles(ctx);
+  const { engine, loader } = findProducerFiles(ctx.cluster, ctx.mapper);
   if (engine.length === 0 || loader.length === 0) return;
   const served: ProducerRef[] = engine.flatMap((f) => parseEngineProducers(f, readFileSync(f, "utf8")));
   const loaded: ProducerRef[] = loader.flatMap((f) => parseLoaderProducers(f, readFileSync(f, "utf8")));
