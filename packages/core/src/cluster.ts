@@ -361,7 +361,10 @@ export function loadCluster(spec: ClusterSpec, mapper: PathMapper): Cluster {
         if (typeof v !== "string") continue;
         const target = existsSync(v) ? v : mapper.map(v)?.file;
         if (!target || files.has(target) || !existsSync(target)) continue;
-        files.set(target, parseGrid(target, baseEnv, read, `${a.name} in ${relative(root, pf.file)}`));
+        const parsed = parseGrid(target, baseEnv, read, `${a.name} in ${relative(root, pf.file)}`);
+        // smartmet.library.grid-files.configFile names the grid-files library configuration.
+        if (/(^|\.)library\.grid-files\.configFile$/i.test(a.name)) parsed.module = "libraries.grid-files";
+        files.set(target, parsed);
         added = true;
       }
     }
