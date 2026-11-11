@@ -20,6 +20,7 @@ Options:
   --user-header <name>  trust this header for the user name, set by an authenticating reverse
                         proxy (for a shared host); without it a token is printed in the URL
   --allow-push          allow pushing the editor's commits (topic branches only)
+  --live-url <tmpl>     URL of a host's server for live checks (default http://{host}:{port})
   -h, --help            show this help
 `;
 
@@ -33,6 +34,7 @@ async function main(): Promise<void> {
       host: { type: "string", default: "127.0.0.1" },
       "user-header": { type: "string" },
       "allow-push": { type: "boolean" },
+      "live-url": { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -53,6 +55,7 @@ async function main(): Promise<void> {
     schemaPaths: values.schemas ?? [DEFAULT_SCHEMA_DIR],
     allowPush: values["allow-push"],
   });
+  workspace.liveUrl = values["live-url"];
   const userHeader = values["user-header"];
   const token = userHeader ? undefined : randomBytes(18).toString("base64url");
   const port = Number(values.port);

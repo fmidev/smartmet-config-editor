@@ -56,6 +56,8 @@ export const api = {
   edit: (req: EditRequest) => call<EditResult>("POST", "/api/edit", req),
   undo: () => call<EditResult>("POST", "/api/undo"),
   redo: () => call<EditResult>("POST", "/api/redo"),
+  live: (cluster: string) => call<FindingDto[]>("POST", "/api/live", { cluster }),
+  lastLive: (cluster: string) => call<FindingDto[] | null>("GET", `/api/live?cluster=${enc(cluster)}`),
   reload: () => call<{ ok: boolean }>("POST", "/api/reload"),
   commit: (cluster: string, branch: string, message: string, push: boolean) =>
     call<{ ok: boolean; message: string }>("POST", "/api/commit", { cluster, branch, message, push }),

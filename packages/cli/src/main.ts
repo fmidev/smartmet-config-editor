@@ -12,6 +12,7 @@ import {
   type Finding,
   formatJson,
   formatText,
+  liveCheckClusters,
   loadSchemas,
   prepare,
   type ClusterSpec,
@@ -30,6 +31,9 @@ Options:
                       checkouts (<repo>/cnf/config-schema.json). Repeatable. Default:
                       ${DEFAULT_SCHEMA_DIR}
   --no-schemas        do not check settings against module schemas
+  --live              also ask each backend host's running server what it has loaded
+                      (public admin requests only, one host at a time)
+  --live-url <tmpl>   URL of a host's server for --live (default http://{host}:{port})
   --module <id>       check single configuration files of one module ("server",
                       "engines.querydata", ...) against its schema, for the module's own tests
   --format text|json  output format (default text)
@@ -40,7 +44,7 @@ Options:
 
 const RANK: Record<Level, number> = { error: 0, warning: 1, notice: 2 };
 
-function main(): number {
+async function main(): Promise<number> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
@@ -48,6 +52,8 @@ function main(): number {
       schemas: { type: "string", multiple: true },
       "no-schemas": { type: "boolean" },
       module: { type: "string" },
+      live: { type: "boolean" },
+      "live-url": { type: "string" },
       format: { type: "string", default: "text" },
       "fail-on": { type: "string", default: "error" },
       "min-level": { type: "string", default: "notice" },
@@ -74,7 +80,9 @@ function main(): number {
   });
   const roots = Object.fromEntries(specs.map((s) => [s.name, s.root]));
   const schemas = values["no-schemas"] ? undefined : loadSchemas(values.schemas ?? [DEFAULT_SCHEMA_DIR]);
-  const findings = prepare(checkClusters(specs, { schemas }), roots);
+  const all = checkClusters(specs, { schemas });
+  if (values.live) all.push(...(await liveCheckClusters(specs, { urlTemplate: values["live-url"] })));
+  const findings = prepare(all, roots);
   const shown = findings.filter((f) => RANK[f.level] <= RANK[minLevel]);
   process.stdout.write(`${values.format === "json" ? formatJson(shown) : formatText(shown)}\n`);
   return findings.some((f) => RANK[f.level] <= RANK[failOn]) ? 1 : 0;
@@ -108,4 +116,12 @@ function checkFiles(module: string, files: string[], schemaPaths: string[], form
   return findings.some((f) => RANK[f.level] <= RANK[failOn]) ? 1 : 0;
 }
 
-process.exitCode = main();
+main().then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (e: unknown) => {
+    process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
+    process.exitCode = 2;
+  },
+);

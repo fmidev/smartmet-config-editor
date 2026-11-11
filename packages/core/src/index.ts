@@ -6,6 +6,7 @@ export { applyEdit, EditError, formatLiteral, planRemove, planSet } from "./libc
 export type { Literal, TextEdit } from "./libconfig/edit.js";
 import type { SchemaRegistry } from "./schema/load.js";
 import type { Finding } from "./types.js";
+import { liveCheck, type LiveOptions } from "./live.js";
 
 export * from "./types.js";
 export * from "./secrets.js";
@@ -18,9 +19,19 @@ export { loadCluster, PathMapper, listFiles } from "./cluster.js";
 export type { ClusterSpec, Cluster, Role, HostModule, ParsedFile, FileFormat } from "./cluster.js";
 export { prepare, formatText, formatJson } from "./report.js";
 export { loadSchemas, SchemaRegistry, DEFAULT_SCHEMA_DIR } from "./schema/load.js";
+export { liveCheck } from "./live.js";
+export type { LiveOptions } from "./live.js";
 export { validate, durationSeconds } from "./schema/validate.js";
 export type { Schema, Node, GroupNode, ScalarNode, ListNode, OneOfNode, OverridesNode, RefNode, ScalarTypeName, StringFormat } from "./schema/types.js";
 export type { ReportedFinding } from "./report.js";
+
+/** Live checks of several clusters against their running servers. */
+export async function liveCheckClusters(specs: ClusterSpec[], options: LiveOptions = {}): Promise<Finding[]> {
+  const mapper = new PathMapper(specs);
+  const out: Finding[] = [];
+  for (const spec of specs) out.push(...(await liveCheck(loadCluster(spec, mapper), options)));
+  return out;
+}
 
 /** Checks several clusters together, so paths between them and shared issues are recognised. */
 export function checkClusters(specs: ClusterSpec[], options: { schemas?: SchemaRegistry } = {}): Finding[] {

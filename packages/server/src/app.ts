@@ -63,6 +63,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.get("/api/module", async (req) => workspace.module(str(q(req).cluster), str(q(req).path)));
   app.get("/api/drift", async () => workspace.drift());
   app.get("/api/git", async (req) => workspace.git(str(q(req).cluster)));
+  app.post("/api/live", async (req) => workspace.liveCheck(str((req.body as Record<string, unknown>).cluster)));
+  app.get("/api/live", async (req) => workspace.lastLive(str(q(req).cluster)) ?? null);
   app.post("/api/edit", async (req) => workspace.edit(req.body as EditRequest));
   app.post("/api/undo", async () => workspace.undo(false));
   app.post("/api/redo", async () => workspace.undo(true));

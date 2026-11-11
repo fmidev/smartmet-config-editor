@@ -5,9 +5,10 @@ import { Drift } from "./views/Drift";
 import { Files } from "./views/Files";
 import { Findings } from "./views/Findings";
 import { Git } from "./views/Git";
+import { Live } from "./views/Live";
 import { Settings } from "./views/Settings";
 
-export type View = "findings" | "settings" | "files" | "drift" | "git";
+export type View = "findings" | "settings" | "files" | "drift" | "live" | "git";
 
 /** Where to go: a view, and optionally a cluster, file and line. */
 export interface Target {
@@ -22,6 +23,7 @@ const VIEWS: Array<[View, string]> = [
   ["settings", "Settings"],
   ["files", "Files"],
   ["drift", "Drift"],
+  ["live", "Live"],
   ["git", "Git"],
 ];
 
@@ -114,6 +116,7 @@ export function App() {
           <Files key={`${generation}-${cluster}`} state={state} cluster={cluster} path={target.path} line={target.line} />
         )}
         {target.view === "drift" && <Drift key={generation} />}
+        {target.view === "live" && cluster && <Live key={`${generation}-${cluster}`} cluster={cluster} go={setTarget} />}
         {target.view === "git" && cluster && <Git key={`${generation}-${cluster}`} state={state} cluster={cluster} onChanged={refresh} notify={setNotice} />}
       </main>
     </div>

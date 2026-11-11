@@ -7,6 +7,7 @@ import {
   check,
   gridToDocument,
   hostLookup,
+  liveCheck,
   loadCluster,
   loadSchemas,
   lookup,
@@ -94,6 +95,9 @@ export class Workspace {
   private redoStack: Change[][] = [];
   /** Files changed through the editor since the last commit, per cluster. */
   private edited = new Map<string, Set<string>>();
+  /** Results of the last live check per cluster, cleared when the files are read again. */
+  private live = new Map<string, FindingDto[]>();
+  liveUrl?: string;
 
   constructor(options: WorkspaceOptions) {
     this.specs = options.clusters.map((c) => ({ ...c, root: resolve(c.root) }));
@@ -114,6 +118,20 @@ export class Workspace {
       findings.push(...check(cluster, this.mapper, this.schemas));
     }
     this.reported = prepare(findings, Object.fromEntries(this.specs.map((s) => [s.name, s.root])));
+    this.live.clear();
+  }
+
+  /** Asks the cluster's running backends what they have loaded. */
+  async liveCheck(clusterName: string): Promise<FindingDto[]> {
+    const c = this.cluster(clusterName);
+    const found = await liveCheck(c, { urlTemplate: this.liveUrl });
+    const dtos = prepare(found, { [clusterName]: c.root }).map((f) => this.toDto(f));
+    this.live.set(clusterName, dtos);
+    return dtos;
+  }
+
+  lastLive(clusterName: string): FindingDto[] | undefined {
+    return this.live.get(clusterName);
   }
 
   private cluster(name: string): Cluster {
