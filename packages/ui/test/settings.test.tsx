@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ModuleDto, StateDto } from "@smartmet-config-editor/server/dto";
 
-const edit = vi.fn(async () => ({ ok: true, changed: [{ cluster: "c", path: "backend.conf", hash: "h2" }] }));
+const edit = vi.fn(async (_req: unknown) => ({ ok: true, changed: [{ cluster: "c", path: "backend.conf", hash: "h2" }] }));
 const MODULE: ModuleDto = {
   cluster: "c",
   module: "server",

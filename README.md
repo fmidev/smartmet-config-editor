@@ -156,9 +156,14 @@ repository; to test against them:
 
 ```sh
 make -C reference    # config-dump, the reference parser built on the libconfig C library
+scripts/collect-schemas.sh <dir of module checkouts> <schema dir>
 CONFIG_CORPUS=<dir with cluster checkouts> CONFIG_CORPUS_EXPECT=<expected.json> \
-  CONFIG_SCHEMAS=<schema paths, colon separated> npm run test:corpus
+  CONFIG_SCHEMAS=<schema dir> npm run test:corpus
 ```
+
+Collect the schemas from the branch rather than pointing `CONFIG_SCHEMAS` at the checkouts: a
+module checked out on a branch without its schema would otherwise make expected findings go
+missing.
 
 The corpus tests compare this parser with libconfig on every `.conf` and `.cfg` file, check that
 every known issue listed in the expectations file is reported, and check that no secret value
