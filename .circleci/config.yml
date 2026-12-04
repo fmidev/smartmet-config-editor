@@ -1,7 +1,9 @@
 version: 2.1
 
 # Build the noarch RPM on each RHEL version, install it and run make test: the typecheck, the unit
-# tests and a test of the installed commands (packaging/test-installed.sh). Node.js 22 comes from the
+# tests and a test of the installed commands (packaging/test-installed.sh). The tested RPMs of
+# RHEL 8 and 10 are uploaded to the SmartMet repository like the other SmartMet packages (there is
+# no RHEL 9 repository). Node.js 22 comes from the
 # nodejs:22 module stream on EL8/EL9 (enabled in the cibase images; enabled here too so that an older
 # image works) and is the default on EL10.
 
@@ -58,6 +60,28 @@ jobs:
           path: /dist
           destination: dist/
 
+  upload:
+    parameters:
+      rhel:
+        type: string
+    docker:
+      - image: quay.io/fmi/smartmet-cibase-8:latest
+    steps:
+      - attach_workspace:
+          at: /dist
+      - run:
+          name: Installing AWS CLI
+          working_directory: /
+          command: |
+            sudo yum -y install dnf
+            sudo dnf -y install python3-pip
+            pip3 install awscli --upgrade --user
+      - run:
+          name: Sync artifacts to S3
+          command: |
+            export PATH=$PATH:~/.local/bin
+            aws s3 cp /dist s3://fmi-smartmet-cicd-beta/centos<< parameters.rhel >>/ --recursive
+
 workflows:
   build-test:
     jobs:
@@ -73,3 +97,11 @@ workflows:
               rhel: ["8", "9", "10"]
           requires:
             - build-rhel<< matrix.rhel >>
+      - upload:
+          name: upload-rhel<< matrix.rhel >>
+          context: fmi-global
+          matrix:
+            parameters:
+              rhel: ["8", "10"]
+          requires:
+            - test-rhel<< matrix.rhel >>
