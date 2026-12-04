@@ -1,0 +1,75 @@
+version: 2.1
+
+# Build the noarch RPM on each RHEL version, install it and run make test: the typecheck, the unit
+# tests and a test of the installed commands (packaging/test-installed.sh). Node.js 22 comes from the
+# nodejs:22 module stream on EL8/EL9 (enabled in the cibase images; enabled here too so that an older
+# image works) and is the default on EL10.
+
+commands:
+  node22:
+    steps:
+      - run:
+          name: Enable Node.js 22
+          command: |
+            if [ "$(rpm -E %rhel)" -lt 10 ]; then sudo dnf -y module reset nodejs && sudo dnf -y module enable nodejs:22; fi
+
+jobs:
+  build:
+    parameters:
+      rhel:
+        type: string
+    docker:
+      - image: quay.io/fmi/smartmet-cibase-<< parameters.rhel >>:latest
+    resource_class: large
+    steps:
+      - checkout
+      - node22
+      - run:
+          name: Install build dependencies
+          command: ci-build deps
+      - run:
+          name: Build RPM
+          command: ci-build rpm
+      - persist_to_workspace:
+          root: /dist
+          paths: ./*.rpm
+  test:
+    parameters:
+      rhel:
+        type: string
+    docker:
+      - image: quay.io/fmi/smartmet-cibase-<< parameters.rhel >>:latest
+    resource_class: large
+    steps:
+      - checkout
+      - node22
+      - attach_workspace:
+          at: /dist
+      - run:
+          name: Installation test
+          command: ci-build dummy ; sudo dnf install -y /dist/*.rpm
+      - run:
+          name: Test prepare
+          command: ci-build testprep
+      - run:
+          name: Test
+          command: ci-build test
+      - store_artifacts:
+          path: /dist
+          destination: dist/
+
+workflows:
+  build-test:
+    jobs:
+      - build:
+          name: build-rhel<< matrix.rhel >>
+          matrix:
+            parameters:
+              rhel: ["8", "9", "10"]
+      - test:
+          name: test-rhel<< matrix.rhel >>
+          matrix:
+            parameters:
+              rhel: ["8", "9", "10"]
+          requires:
+            - build-rhel<< matrix.rhel >>

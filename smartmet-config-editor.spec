@@ -12,6 +12,11 @@ BuildArch: noarch
 
 # EL8/EL9: dnf module enable nodejs:22 (EL10 has Node.js 22 by default); EL's nodejs has epoch 1
 BuildRequires: nodejs >= 1:22
+#TestRequires: nodejs >= 1:22
+#TestRequires: /usr/bin/npm
+#TestRequires: make
+#TestRequires: curl
+#TestRequires: git
 BuildRequires: /usr/bin/npm
 BuildRequires: make
 BuildRequires: rpm-build
