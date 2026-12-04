@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseLibconfig } from "../src/libconfig/parse.js";
 import { SchemaRegistry } from "../src/schema/load.js";
-import type { Schema } from "../src/schema/types.js";
+import type { GroupNode, Schema } from "../src/schema/types.js";
 import { durationSeconds, validate } from "../src/schema/validate.js";
 import { tree } from "./helpers.js";
 
@@ -184,6 +184,26 @@ smartmet : { engine : { grid : {
     const entry = registry.get("engines.gridlike")!;
     const issues = validate(doc, entry.schema, entry.defs).map((i) => `${i.level} ${i.rule} ${i.path}`);
     expect(issues).toEqual(["error setting-type smartmet.engine.grid.Enabled", "warning unknown-setting smartmet.engine.grid.extra"]);
+  });
+
+  it("words grid-files type errors without libconfig syntax advice", async () => {
+    const { parseGridConfig } = await import("../src/gridconf/parse.js");
+    const { gridToDocument } = await import("../src/gridconf/tree.js");
+    const root = tree({ "g.cfg": `smartmet : { engine : { grid : {\n  big = "100"\n  ratio = "2"\n} } }\n` });
+    const withBig: Schema = structuredClone(schema);
+    const grid = (((withBig.root.settings!.smartmet as GroupNode).settings!.engine as GroupNode).settings!.grid as GroupNode).settings!;
+    grid.big = { type: "int64" };
+    const registry = new SchemaRegistry();
+    registry.add(withBig);
+    const entry = registry.get("engines.gridlike")!;
+    const messages = validate(gridToDocument(parseGridConfig(join(root, "g.cfg"))), entry.schema, entry.defs)
+      .filter((i) => i.rule === "setting-type")
+      .map((i) => i.message);
+    expect(messages).toHaveLength(2);
+    for (const m of messages) {
+      expect(m).not.toMatch(/suffix|1000L|decimal point/);
+      expect(m).toMatch(/refuses quoted numbers/);
+    }
   });
 });
 

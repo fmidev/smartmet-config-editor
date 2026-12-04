@@ -41,6 +41,14 @@ const TYPE_WORDS: Record<string, string> = {
   array: "an array [ ... ]",
 };
 
+/** grid-files values are text: no L suffix or decimal point is needed. */
+const GRID_TYPE_WORDS: Record<string, string> = {
+  ...TYPE_WORDS,
+  int64: "a 64-bit integer",
+  float: "a number",
+  bool: "a boolean (true, false, yes or no)",
+};
+
 function describe(value: Value): string {
   if (value.kind === "scalar") return TYPE_WORDS[value.type] ?? value.type;
   return TYPE_WORDS[value.kind];
@@ -219,7 +227,7 @@ class Validator {
         quoted ? "grid-files refuses quoted numbers and booleans, so the module fails to start"
         : expected === "bool" ? "grid-files accepts only true/false/yes/no and fails otherwise"
         : "grid-files reads text that is not a number as 0";
-      this.emit("setting-type", quoted || expected === "bool" ? "error" : "warning", `${path} is ${what}, but ${this.label} reads it as ${TYPE_WORDS[expected] ?? expected}; ${effect}`, loc, path);
+      this.emit("setting-type", quoted || expected === "bool" ? "error" : "warning", `${path} is ${what}, but ${this.label} reads it as ${GRID_TYPE_WORDS[expected] ?? expected}; ${effect}`, loc, path);
       return;
     }
     this.emit(
