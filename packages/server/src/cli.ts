@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
@@ -6,15 +5,16 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { DEFAULT_SCHEMA_DIR, type ClusterSpec } from "@smartmet-config-editor/core";
 import { buildApp, type AuthOptions } from "./app.js";
+import { assetDir } from "./assets.js";
 import { Workspace } from "./workspace.js";
 
-const USAGE = `Usage: smartmet-config-editor [options] <cluster-checkout>...
+const USAGE = `Usage: smack edit [options] <cluster-checkout>...
 
 Edits SmartMet Server cluster configurations, checking them as you go.
 
 Options:
   --schemas <path>      module schemas (repeatable; default ${DEFAULT_SCHEMA_DIR})
-  --settings <file>     cluster settings, as for smartmet-config-check
+  --settings <file>     cluster settings, as for smack
   --port <n>            port (default 8766; 0 picks a free one)
   --host <address>      address to listen on (default 127.0.0.1)
   --user-header <name>  trust this header for the user name, set by an authenticating reverse
@@ -24,8 +24,10 @@ Options:
   -h, --help            show this help
 `;
 
-async function main(): Promise<void> {
+/** `smack edit`: starts the editor. `args` are the arguments after "edit". */
+export async function runEditor(args: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
+    args,
     allowPositionals: true,
     options: {
       schemas: { type: "string", multiple: true },
@@ -60,7 +62,7 @@ async function main(): Promise<void> {
   const token = userHeader ? undefined : randomBytes(18).toString("base64url");
   const port = Number(values.port);
   const here = dirname(fileURLToPath(import.meta.url));
-  const uiDir = resolve(here, "../../ui/dist");
+  const uiDir = assetDir(here, "ui", "../../ui/dist");
   const auth: AuthOptions = { token, userHeader };
   const app = await buildApp({ workspace, auth, uiDir });
   const address = await app.listen({ port, host: values.host });
@@ -79,7 +81,3 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((e: unknown) => {
-  process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
-  process.exitCode = 1;
-});

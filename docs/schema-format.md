@@ -3,7 +3,7 @@
 Each SmartMet module describes the configuration settings it reads in `cnf/config-schema.json`
 in its own repository. The file is installed with the module's RPM as
 `/usr/share/smartmet/config-schema/<module>.json`, so the schema always matches the code that
-is installed. `smartmet-config-check` loads them from there by default, or with `--schemas`
+is installed. `smack` loads them from there by default, or with `--schemas`
 from other directories (a directory of module checkouts such as `~/hub` works too).
 
 The schema says what the code does, not what would be nice: write it from the code that reads
@@ -135,5 +135,5 @@ similar) are read from there; overriding any other setting has no effect and is 
 ## Checking a module's own configurations
 
 ```sh
-smartmet-config-check --module engines.querydata --schemas <repo dir> test/cnf/querydata.conf
+smack --module engines.querydata --schemas <repo dir> test/cnf/querydata.conf
 ```

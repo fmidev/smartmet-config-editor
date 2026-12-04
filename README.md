@@ -3,8 +3,8 @@
 Checks (and, later, edits) SmartMet Server cluster configurations: the `backend.conf` /
 `frontend.conf` of a cluster with every engine, plugin and tool configuration they lead to.
 
-This repository holds the checker, `smartmet-config-check`, and the editor,
-`smartmet-config-editor`. It reads the configuration the way
+This repository holds `smack` (SMArtmet Configuration checK): `smack` checks and `smack edit`
+starts the editor. It reads the configuration the way
 the servers do, reports errors, suspect settings and inconsistencies, and never shows a secret.
 See [docs/ci.md](docs/ci.md) for checking configuration repositories in CI.
 Settings are checked against module schemas (types, ranges, defaults, removed settings) that
@@ -16,8 +16,18 @@ Node.js 22.
 
 ```sh
 npm ci && npm run build
-node packages/cli/dist/main.js <cluster-checkout>...
+node packages/cli/dist/main.js <cluster-checkout>...   # smack, after npm link
 ```
+
+or as an RPM (noarch; it needs the system Node.js 22, on EL8/EL9 `dnf module enable nodejs:22`):
+
+```sh
+make rpm    # ~/redhat/RPMS/noarch/smartmet-config-editor-*.noarch.rpm
+```
+
+The RPM installs `/usr/bin/smack` and, in `/usr/share/smartmet-config-editor`, the checker and the
+editor server bundled into one file with the UI beside it; no `node_modules`. `make rpm` puts an
+npm cache in the source tarball, so the build itself needs no network.
 
 Give all clusters that belong together in one run: absolute paths from one cluster into another
 are reported, and every finding says which other clusters have the same issue.
@@ -70,7 +80,7 @@ The cluster name is the checkout directory's name.
 
 ```sh
 npm ci && npm run build
-node packages/server/dist/cli.js --schemas ~/hub <cluster-checkout>...
+node packages/cli/dist/main.js edit --schemas ~/hub <cluster-checkout>...   # smack edit
 ```
 
 It prints a URL with a one-time token (`http://127.0.0.1:8766/#token=...`); open it. On a shared

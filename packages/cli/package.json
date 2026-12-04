@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "bin": {
-    "smartmet-config-check": "dist/main.js"
+    "smack": "dist/main.js"
   },
   "dependencies": {
-    "@smartmet-config-editor/core": "*"
+    "@smartmet-config-editor/core": "*",
+    "@smartmet-config-editor/server": "*"
   },
   "devDependencies": {
     "@types/node": "22.15.21",

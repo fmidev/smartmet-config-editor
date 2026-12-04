@@ -7,10 +7,11 @@
     "./dto": {
       "source": "./src/dto.ts",
       "default": "./dist/dto.js"
+    },
+    "./cli": {
+      "source": "./src/cli.ts",
+      "default": "./dist/cli.js"
     }
-  },
-  "bin": {
-    "smartmet-config-editor": "dist/cli.js"
   },
   "dependencies": {
     "@fastify/static": "10.1.7",

@@ -3,3 +3,5 @@ dist/
 # Internal test corpus expectations never go into this public repository
 corpus-expectations*.json
 reference/config-dump
+build/
+smartmet-config-editor.tar.gz

@@ -52,3 +52,4 @@ export function checkClusters(specs: ClusterSpec[], options: { schemas?: SchemaR
   const mapper = new PathMapper(specs);
   return specs.flatMap((spec) => check(loadCluster(spec, mapper), mapper, options.schemas));
 }
+export { MIN_NODE, checkNodeVersion } from "./node.js";

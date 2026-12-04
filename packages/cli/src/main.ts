@@ -4,6 +4,7 @@ import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   checkClusters,
+  checkNodeVersion,
   DEFAULT_SCHEMA_DIR,
   expandVariables,
   gridToDocument,
@@ -22,8 +23,9 @@ import {
   type Level,
 } from "@smartmet-config-editor/core";
 
-const USAGE = `Usage: smartmet-config-check [options] <cluster-checkout>...
-       smartmet-config-check --module <id> [--schemas <path>] <file>...
+const USAGE = `Usage: smack [check] [options] <cluster-checkout>...
+       smack [check] --module <id> [--schemas <path>] <file>...
+       smack edit [options] <cluster-checkout>...   (smack edit --help)
 
 Checks SmartMet Server cluster configurations. Give every cluster checkout that belongs together:
 paths from one cluster into another and issues shared by several clusters are reported.
@@ -51,7 +53,20 @@ Options:
 const RANK: Record<Level, number> = { error: 0, warning: 1, notice: 2 };
 
 async function main(): Promise<number> {
+  const tooOld = checkNodeVersion(process.versions.node);
+  if (tooOld) {
+    process.stderr.write(`${tooOld}\n`);
+    return 2;
+  }
+  const argv = process.argv.slice(2);
+  if (argv[0] === "edit") {
+    // Loaded only for the editor, so a check does not load the web server.
+    const { runEditor } = await import("@smartmet-config-editor/server/cli");
+    await runEditor(argv.slice(1));
+    return 0;
+  }
   const { values, positionals } = parseArgs({
+    args: argv[0] === "check" ? argv.slice(1) : argv,
     allowPositionals: true,
     options: {
       settings: { type: "string" },
